@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --accent: 255 90 31;
+  --accent-ink: 226 71 15;
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  body { @apply bg-canvas text-ink font-sans text-[14px]; }
+  h1, h2, h3, h4 { @apply font-display tracking-tight; }
+  ::selection { background: rgb(var(--accent) / 0.18); }
+  * { scrollbar-width: thin; scrollbar-color: #d6d6de transparent; }
+  input[type='number']::-webkit-inner-spin-button { opacity: .4; }
+}
+
+@layer components {
+  .focus-ring { @apply outline-none focus-visible:ring-4 focus-visible:ring-accent/15 focus-visible:border-accent; }
+  .card { @apply bg-white border border-line rounded-xl shadow-card; }
+  .label-xs { @apply text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-subtle; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+.skeleton { position: relative; overflow: hidden; background: #efeff3; }
+.skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); animation: shimmer 1.4s infinite; }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+
+mark.hl { background: rgb(var(--accent) / 0.16); color: inherit; border-radius: 3px; padding: 0 2px; }
+
+@media print {
+  body { background: white !important; }
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none !important; border: none !important; }
+  .no-print { display: none !important; }
+}
