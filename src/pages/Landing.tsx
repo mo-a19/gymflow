@@ -95,10 +95,19 @@ export default function Landing() {
 
       {/* ------------------------------------------------ hero */}
       <section className="relative overflow-hidden bg-charcoal pb-24 pt-32 text-white sm:pt-36">
+        <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 hidden h-[660px] w-[990px] -translate-x-[850px] [mask-image:linear-gradient(to_right,transparent,black_18%,black_38%,transparent_64%)] xl:block">
+          <div className="h-full w-full [mask-image:linear-gradient(transparent,black_22%,black_68%,transparent)]">
+            <img src="/hero-gym.webp" alt="" loading="lazy" width={1920} height={1280} className="h-full w-full object-cover opacity-80 [filter:grayscale(1)_sepia(.55)_saturate(2.2)_hue-rotate(-18deg)_brightness(.95)_contrast(1.1)]" />
+            <div className="absolute inset-0 mix-blend-overlay [background:radial-gradient(ellipse_300px_330px_at_200px_430px,rgba(255,90,31,1),rgba(255,90,31,.55)_45%,transparent_75%)]" />
+            <div className="absolute inset-0 animate-[pulse_4.5s_ease-in-out_infinite] motion-reduce:animate-none">
+              <div className="absolute inset-0 mix-blend-screen [background:radial-gradient(ellipse_210px_270px_at_188px_440px,rgba(255,90,31,.6),rgba(255,90,31,.2)_45%,transparent_72%)]" />
+              <div className="absolute left-[179px] top-[312px] h-[252px] w-[14px] rotate-[5.4deg] rounded-full bg-flame blur-[10px]" />
+              <div className="absolute left-[183px] top-[314px] h-[248px] w-[6px] rotate-[5.4deg] rounded-full bg-[#ffb58f] shadow-[0_0_14px_4px_rgba(255,90,31,.95)]" />
+            </div>
+          </div>
+        </div>
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,90,31,.22),transparent_60%)]" />
         <div className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(rgba(255,255,255,.6)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.6)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
-        <Kettlebell className="pointer-events-none absolute -left-10 top-40 hidden h-44 w-44 animate-float text-white/[0.05] lg:block" />
-        <DumbbellArt className="pointer-events-none absolute -right-8 top-28 hidden h-40 w-72 rotate-[-18deg] animate-float text-white/[0.05] [animation-delay:1.5s] lg:block" />
 
         <div className="relative mx-auto max-w-6xl px-5 text-center">
           <span className="inline-flex animate-fade-up items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[12.5px] text-white/80">
@@ -271,22 +280,3 @@ function SectionTitle({ eyebrow, title, text }: { eyebrow: string; title: string
   );
 }
 
-function Kettlebell({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 100 100" fill="currentColor" className={className} aria-hidden>
-      <path d="M30 34a20 20 0 0 1 40 0h-9a11 11 0 0 0-22 0z" />
-      <circle cx="50" cy="64" r="30" />
-    </svg>
-  );
-}
-function DumbbellArt({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 200 80" fill="currentColor" className={className} aria-hidden>
-      <rect x="10" y="15" width="18" height="50" rx="5" />
-      <rect x="30" y="5" width="18" height="70" rx="5" />
-      <rect x="48" y="34" width="104" height="12" rx="4" />
-      <rect x="152" y="5" width="18" height="70" rx="5" />
-      <rect x="172" y="15" width="18" height="50" rx="5" />
-    </svg>
-  );
-}
