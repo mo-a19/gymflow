@@ -2,6 +2,7 @@
 import { billing, UserError, type BillingContext } from './billing.ts';
 import { toCommand } from './events.ts';
 import { stripeClient, verifySignature, type Json, type StripeCall } from './stripe.ts';
+import { ensureWebhook, isOurCall } from './webhook.ts';
 
 export type Env = (name: string) => string | undefined;
 
@@ -17,6 +18,8 @@ function apiKey(env: Env, list: string, old: string): string {
   return env(old) ?? '';
 }
 
+const serverKey = (env: Env) => apiKey(env, 'SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
+
 async function rpc(env: Env, fn: string, args: Json, key: string, bearer: string, fetcher: typeof fetch) {
   const res = await fetcher(`${env('SUPABASE_URL')}/rest/v1/rpc/${fn}`, {
     method: 'POST',
@@ -28,8 +31,21 @@ async function rpc(env: Env, fn: string, args: Json, key: string, bearer: string
   return body;
 }
 
+/** The one setting that is needed. A publishable key (pk_...) in the wrong place counts as "not set". */
+function secretKey(env: Env): string {
+  const key = (env('STRIPE_SECRET_KEY') ?? '').trim();
+  if (key && !/^(sk|rk)_/.test(key)) console.error('STRIPE_SECRET_KEY must start with sk_ (or rk_). Online payment stays off.');
+  return /^(sk|rk)_/.test(key) ? key : '';
+}
+
+/** Where Stripe sends people back to: the website they came from. */
+function siteOf(req: Request, env: Env): string | undefined {
+  const origin = req.headers.get('Origin') ?? '';
+  return env('SITE_URL') || (/^(https:\/\/[^/]+|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/.test(origin) ? origin : undefined);
+}
+
 function client(env: Env, fetcher: typeof fetch): StripeCall | null {
-  const key = env('STRIPE_SECRET_KEY');
+  const key = secretKey(env);
   return key ? stripeClient(key, env('STRIPE_API_BASE') || undefined, fetcher) : null;
 }
 
@@ -45,8 +61,18 @@ export async function handleBilling(req: Request, env: Env, fetcher: typeof fetc
   const input = (await req.json().catch(() => ({}))) as Json;
   try {
     // Asked with the caller's own login, so the database decides whose membership this is.
-    const ctx = (await rpc(env, 'billing_context', { p_member_id: input.member_id ?? null }, apiKey(env, 'SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY'), token, fetcher)) as BillingContext;
-    return reply(200, await billing(String(input.action), ctx, { stripe: client(env, fetcher), gymId: env('STRIPE_GYM_ID'), siteUrl: env('SITE_URL') }));
+    const ask = (fn: string, args: Json) => rpc(env, fn, args, apiKey(env, 'SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY'), token, fetcher);
+    const action = String(input.action);
+    const gym = await ask('billing_status', {});
+    const ctx = (action === 'status' ? gym : { ...(await ask('billing_context', { p_member_id: input.member_id ?? null })), takes_payments: gym.takes_payments }) as BillingContext;
+    const stripe = client(env, fetcher);
+    return reply(200, await billing(action, ctx, {
+      stripe,
+      gymId: env('STRIPE_GYM_ID') || undefined,
+      siteUrl: siteOf(req, env),
+      // With an own signing secret the webhook was made by hand in Stripe, so we leave it alone.
+      prepare: async () => { if (stripe && !env('STRIPE_WEBHOOK_SECRET')) await ensureWebhook(stripe, serverKey(env), env('SUPABASE_URL') ?? ''); },
+    }));
   } catch (e) {
     if (e instanceof UserError) return reply(400, { error: e.message });
     const status = (e as { status?: number }).status;
@@ -61,13 +87,29 @@ export async function handleWebhook(req: Request, env: Env, fetcher: typeof fetc
   if (req.method !== 'POST') return reply(405, { error: 'Use POST' });
   const secret = env('STRIPE_WEBHOOK_SECRET');
   const stripe = client(env, fetcher);
-  const gym = env('STRIPE_GYM_ID');
-  if (!secret || !stripe || !gym) return reply(503, { error: 'Online payment is not set up.' });
+  if (!stripe) return reply(503, { error: 'Online payment is not set up.' });
   const raw = await req.text(); // the signature is made over the exact bytes
-  if (!(await verifySignature(raw, req.headers.get('stripe-signature'), secret))) return reply(400, { error: 'Bad signature' });
+  let event: Json;
+  if (secret) {
+    if (!(await verifySignature(raw, req.headers.get('stripe-signature'), secret))) return reply(400, { error: 'Bad signature' });
+    event = JSON.parse(raw);
+  } else {
+    // No signing secret: we believe nothing in this message except its number, and read the event from Stripe itself.
+    if (!(await isOurCall(req.url, serverKey(env)))) return reply(400, { error: 'Unknown sender' });
+    let id = '';
+    try { id = String(JSON.parse(raw)?.id ?? ''); } catch { /* not JSON */ }
+    if (!/^evt_\w{1,250}$/.test(id)) return reply(400, { error: 'Not an event' });
+    try {
+      event = await stripe('GET', `events/${id}`);
+    } catch (e) {
+      if ((e as { stripeStatus?: number }).stripeStatus === 404) return reply(400, { error: 'Stripe does not know this event' });
+      console.error('stripe-webhook:', (e as Error).message);
+      return reply(500, { error: 'Could not check this event. Please send it again.' });
+    }
+  }
   try {
-    const command = await toCommand(JSON.parse(raw), stripe, gym);
-    const key = apiKey(env, 'SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
+    const command = await toCommand(event, stripe, env('STRIPE_GYM_ID') || undefined);
+    const key = serverKey(env);
     // New secret keys (sb_secret_...) are not login tokens and go only in the apikey header.
     const result = await rpc(env, 'apply_stripe_event', { e: command }, key, key.startsWith('sb_') ? '' : key, fetcher);
     return reply(200, { received: true, result });

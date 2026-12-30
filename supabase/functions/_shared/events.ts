@@ -8,12 +8,15 @@ function target(meta: Json | null | undefined) {
   return { gym: String(meta.gym_id), member: String(meta.member_id), plan: meta.plan_id ? String(meta.plan_id) : null, months: Math.max(1, Number(meta.months) || 1) };
 }
 
-export async function toCommand(event: Json, stripe: StripeCall, gymId: string): Promise<Json> {
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** gymId is optional: without it the database looks the member up together with the gym, and unknown pairs change nothing. */
+export async function toCommand(event: Json, stripe: StripeCall, gymId?: string): Promise<Json> {
   const base = { id: String(event.id), created: Number(event.created) };
   const ignored = { ...base, kind: 'ignored' };
   const o = event.data?.object ?? {};
   // A payment that is not from GymFlow, or is for another gym, is none of our business.
-  const ours = (t: ReturnType<typeof target>) => (t && t.gym === gymId ? t : null);
+  const ours = (t: ReturnType<typeof target>) => (t && (gymId ? t.gym === gymId : UUID.test(t.gym) && UUID.test(t.member)) ? t : null);
 
   switch (event.type) {
     // ---- one payment for a longer plan

@@ -73,9 +73,6 @@ export interface PortalSource {
   billing(action: 'status' | 'checkout' | 'cancel' | 'resume', memberId?: string): Promise<{ enabled?: boolean; url?: string }>;
 }
 
-/** Off unless the site was built with VITE_ONLINE_PAYMENTS=on. The server then has the last word. */
-export const onlinePaymentsBuiltIn = import.meta.env.VITE_ONLINE_PAYMENTS === 'on';
-
 /* ------------------------------------------------------------------ supabase */
 export async function callBilling(sb: SupabaseClient, action: string, memberId?: string) {
   const { data, error } = await sb.functions.invoke('stripe-billing', { body: { action, member_id: memberId } });
@@ -85,6 +82,8 @@ export async function callBilling(sb: SupabaseClient, action: string, memberId?:
   }
   return data as { enabled?: boolean; url?: string };
 }
+/** The server knows if a Stripe key is set. No answer (for example: functions not uploaded) means off. */
+export const onlinePaymentsOn = (sb: SupabaseClient) => callBilling(sb, 'status').then((r) => !!r?.enabled, () => false);
 
 export class SupabasePortal implements PortalSource {
   constructor(private sb: SupabaseClient) {}

@@ -11,7 +11,7 @@ grant anon, authenticated, service_role to authenticator;
 create schema extensions;
 create extension pgcrypto schema extensions;
 create schema auth;
-create table auth.users (id uuid primary key, email text);
+create table auth.users (id uuid primary key, email text, created_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(coalesce(current_setting('request.jwt.claim.sub', true),
                          (current_setting('request.jwt.claims', true)::jsonb ->> 'sub')), '')::uuid

@@ -70,6 +70,7 @@ select t.no('B cannot invite a member of A', $$select create_invite('member', p_
 select t.no('B cannot book a member of A into a B class', $$insert into bookings (class_id,member_id) values ('cccccccc-0000-0000-0000-0000000000b1','bbbbbbbb-0000-0000-0000-0000000000a1')$$, 'not found');
 select t.no('B cannot use a plan of A', $$update members set plan_id='aaaaaaaa-0000-0000-0000-000000000001' where id='bbbbbbbb-0000-0000-0000-0000000000b1'$$, 'Plan not found');
 select t.no('B cannot renew a member of A', $$select renew_membership('bbbbbbbb-0000-0000-0000-0000000000a1')$$, 'not found');
+select t.eq('the second gym cannot take online payments', (billing_status() ->> 'takes_payments')::boolean, false);
 select t.no('B cannot ask about billing of a member of A', $$select billing_context('bbbbbbbb-0000-0000-0000-0000000000a1')$$, 'no membership');
 select t.no('nobody can link a login by hand', $$update members set user_id = auth.uid()$$, 'invite');
 select t.no('nobody can add a member with a login by hand', $$insert into members (full_name,email,join_date,expiry_date,user_id) values ('Me','me@x.test',current_date,current_date+9,auth.uid())$$, 'invite');
@@ -175,6 +176,8 @@ select t.no('an expired member gets no code', 'select issue_checkin_code()', 'ex
 select t.no('an expired member cannot book', $$select book_class('cccccccc-0000-0000-0000-000000000002')$$, 'expired');
 
 -- ================================================================ online payments (called by the webhook only)
+select t.eq('a member of the first gym can pay online', billing_status(), jsonb_build_object('gym_id', 'a0000000-0000-0000-0000-000000000000', 'takes_payments', true));
+select t.no('nobody can read or change which gym takes payments', $$update private.payment_gym set gym_id = auth.uid()$$, 'permission denied');
 select t.no('a member cannot apply a payment', $$select apply_stripe_event('{}')$$, 'permission denied');
 select t.eq('billing uses the price in the database', (billing_context() -> 'plan' ->> 'price')::numeric, 50::numeric);
 reset role;

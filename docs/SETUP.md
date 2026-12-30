@@ -22,6 +22,7 @@ You need Node 20 or newer on your computer, and this project folder.
    - `supabase/migrations/0004_online_payments.sql`
    - `supabase/migrations/0005_member_and_trainer_pages.sql`
    - `supabase/migrations/0006_close_trigger_functions.sql`
+   - `supabase/migrations/0007_one_key_payments.sql`
 3. Open **Authentication > URL Configuration**.
    - *Site URL*: your website, for example `https://yourdomain.com`
    - *Redirect URLs*: add `https://yourdomain.com/**`
@@ -63,45 +64,35 @@ A link works once, for 7 days, and only for that email address.
 
 ## Part 3. Stripe
 
-Do everything in Stripe **test mode** (sandbox) first.
+You need **one key**: the Stripe secret key. Start with the test key (`sk_test_…`).
 
-1. In this folder, connect to your Supabase project and upload the two server functions. The project ID is the first part of your Project URL.
+1. Once only: upload the two server functions. The project ID is the first part of your Project URL.
    ```
    npx supabase login
-   npx supabase link --project-ref YOUR-PROJECT-ID
-   npx supabase functions deploy stripe-billing stripe-webhook
+   npx supabase functions deploy stripe-billing stripe-webhook --use-api --project-ref YOUR-PROJECT-ID
    ```
-2. In Stripe open **Developers > Webhooks** and add an endpoint:
-   - Address: `https://YOUR-PROJECT-ID.supabase.co/functions/v1/stripe-webhook`
-   - Events:
-     - `checkout.session.completed`
-     - `checkout.session.async_payment_succeeded`
-     - `checkout.session.async_payment_failed`
-     - `invoice.paid`
-     - `invoice.payment_failed`
-     - `customer.subscription.created`
-     - `customer.subscription.updated`
-     - `customer.subscription.deleted`
-3. In Supabase open **Edge Functions > Secrets** and add these four:
+   If your project is older, also run `supabase/migrations/0007_one_key_payments.sql` in the SQL Editor.
+2. In Supabase open **Edge Functions > Secrets** and add:
 
    | Name | Value |
    |---|---|
    | `STRIPE_SECRET_KEY` | Stripe > Developers > API keys > secret key |
-   | `STRIPE_WEBHOOK_SECRET` | the signing secret of the endpoint you just made |
-   | `STRIPE_GYM_ID` | your owner ID: Supabase > Authentication > Users > your user > User UID |
-   | `SITE_URL` | `https://yourdomain.com` (no `/` at the end) |
 
-4. In `.env.local` set `VITE_ONLINE_PAYMENTS=on`. Build and upload again (part 2, steps 2 to 4).
-5. Test it as a member with Stripe's test card `4242 4242 4242 4242`, any future date and any CVC. Then check:
+That is all. The key goes into **Supabase**, not into your web hosting: the website is public, and everything in it can be read by visitors. You do not have to build or upload the website again.
+
+3. Test it. Log in as a **member** (not as the owner) and press Pay. Use Stripe's test card `4242 4242 4242 4242`, any future date and any CVC. Then check:
    - the payment is in GymFlow under Payments as **Online / Paid**
    - the membership date moved
    - the declined test card `4000 0000 0000 0002` does **not** change the membership
-6. When all of this works, do steps 2 and 3 again with your **live** Stripe keys.
+4. For real money, replace the value with your **live** key (`sk_live_…`). First cancel every test subscription in Stripe (test mode), so no member still has a pretend renewal.
 
 How it works:
 - A plan of 1 month renews by itself every month until the member or the owner turns it off. Longer plans are one payment.
-- Only Stripe's signed message changes a membership. Opening the "payment done" page does nothing by itself.
+- At the first payment, the server makes the webhook in your Stripe account by itself. You see it in Stripe under Developers > Webhooks. If somebody switches it off, the next payment repairs it.
+- Only Stripe can change a membership: for every message, the server reads the event back from Stripe with your key. Opening the "payment done" page does nothing by itself.
 - Refunds are made in Stripe. They do **not** change the membership in GymFlow. Change the date by hand if you need to.
-- One website takes online payments for one gym: the one in `STRIPE_GYM_ID`.
+- One website takes online payments for one gym: the first gym that was made on it. Members of other gyms see that online payment is off.
 
-To switch online payment off: empty `VITE_ONLINE_PAYMENTS`, build and upload. Automatic renewals that already run must also be turned off, on the member's page or in Stripe.
+To switch online payment off: first turn off the automatic renewals that already run (on the member's page or in Stripe), then remove `STRIPE_SECRET_KEY` in Supabase.
+
+Not needed, but possible for special set-ups: `STRIPE_WEBHOOK_SECRET` (you made the webhook by hand and want to use its signing secret), `STRIPE_GYM_ID` (owner ID of another gym that should take the payments) and `SITE_URL` (always send people back to this address).

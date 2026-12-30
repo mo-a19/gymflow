@@ -6,6 +6,6 @@ project_id = "gymflow"
 [functions.stripe-billing]
 verify_jwt = false
 
-# Stripe cannot log in. This function checks Stripe's signature instead.
+# Stripe cannot log in. This function reads every event back from Stripe before it believes it.
 [functions.stripe-webhook]
 verify_jwt = false

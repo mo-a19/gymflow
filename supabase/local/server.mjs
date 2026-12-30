@@ -10,13 +10,12 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { connect, migrate, startPg } from './pg.mjs';
 import { handleBilling, handleWebhook } from '../functions/_shared/handlers.ts';
-import { sign as stripeSign } from '../functions/_shared/stripe.ts';
 
 const MAX_ROWS = 1000; // same as the hosted default, so a missing "next page" shows up here too
 const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
 const b64 = (x) => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
 
-export async function startBackend({ port = 54321, pgPort = 54392, siteUrl = 'http://localhost:5199', payments = false } = {}) {
+export async function startBackend({ port = 54321, pgPort = 54392, payments = false } = {}) {
   const db = await startPg(pgPort);
   const admin = await connect(db.url);
   await migrate(admin);
@@ -25,9 +24,8 @@ export async function startBackend({ port = 54321, pgPort = 54392, siteUrl = 'ht
   const base = `http://127.0.0.1:${port}`;
   const secret = randomBytes(32).toString('hex');
   const serviceKey = randomBytes(24).toString('hex');
-  const env = { SUPABASE_URL: base, SUPABASE_ANON_KEY: 'local-anon', SUPABASE_SERVICE_ROLE_KEY: serviceKey, SITE_URL: siteUrl };
-  const webhookSecret = 'whsec_' + randomBytes(16).toString('hex');
-  if (payments) Object.assign(env, { STRIPE_SECRET_KEY: 'sk_test_pretend', STRIPE_WEBHOOK_SECRET: webhookSecret, STRIPE_API_BASE: `${base}/pretend-stripe` });
+  const env = { SUPABASE_URL: base, SUPABASE_ANON_KEY: 'local-anon', SUPABASE_SERVICE_ROLE_KEY: serviceKey };
+  if (payments) Object.assign(env, { STRIPE_SECRET_KEY: 'sk_test_pretend', STRIPE_API_BASE: `${base}/pretend-stripe` });
 
   /* ---------------------------------------------------------------- auth */
   const refresh = new Map();
@@ -171,12 +169,17 @@ export async function startBackend({ port = 54321, pgPort = 54392, siteUrl = 'ht
   }
 
   /* ---------------------------------------------------------------- pretend Stripe */
-  const sessions = new Map(), subs = new Map(), byKey = new Map();
-  async function send(type, object, created = Math.floor(Date.now() / 1000), id = 'evt_' + randomUUID().slice(0, 12)) {
-    const raw = JSON.stringify({ id, type, created, data: { object } });
-    const t = Math.floor(Date.now() / 1000);
-    const r = await fetch(`${base}/functions/v1/stripe-webhook`, { method: 'POST', headers: { 'stripe-signature': `t=${t},v1=${await stripeSign(webhookSecret, `${t}.${raw}`)}` }, body: raw });
-    return { status: r.status, ...(await r.json()) };
+  const sessions = new Map(), subs = new Map(), byKey = new Map(), events = new Map(), webhooks = new Map();
+  async function send(type, object, created = Math.floor(Date.now() / 1000), id = 'evt_' + randomBytes(9).toString('hex')) {
+    const event = { id, type, created, data: { object } };
+    events.set(id, event);
+    let first;
+    for (const w of webhooks.values()) {
+      if (w.status !== 'enabled') continue;
+      const r = await fetch(w.url, { method: 'POST', body: JSON.stringify(event) });
+      first ??= { status: r.status, ...(await r.json()) };
+    }
+    return first ?? { status: 0, result: 'no webhook' };
   }
   const nest = (form) => {
     const out = {};
@@ -196,9 +199,8 @@ export async function startBackend({ port = 54321, pgPort = 54392, siteUrl = 'ht
     if (!ok && f.mode === 'subscription') {
       const sub = { id: 'sub_x', customer: 'cus_x', metadata: f.subscription_data.metadata, currency: f.line_items[0].price_data.currency, amount: Number(f.line_items[0].price_data.unit_amount), start: 0, end: 0 };
       await send('invoice.payment_failed', invoice(sub, 'open'));
-      return `${siteUrl}/app?payment=cancelled`;
     }
-    if (!ok) return `${siteUrl}/app?payment=cancelled`;
+    if (!ok) return f.cancel_url;
     s.url = null;
     const price = f.line_items[0].price_data;
     if (f.mode === 'payment') await send('checkout.session.completed', { id: sid, mode: 'payment', payment_status: 'paid', amount_total: Number(price.unit_amount), currency: price.currency, metadata: f.metadata });
@@ -231,6 +233,18 @@ export async function startBackend({ port = 54321, pgPort = 54392, siteUrl = 'ht
         await send('customer.subscription.updated', subObject(s));
       }
       return [200, subObject(s)];
+    }
+    if (path.startsWith('v1/events/')) {
+      const e = events.get(path.split('/')[2]);
+      return e ? [200, e] : [404, { error: { message: 'No such event' } }];
+    }
+    if (path.startsWith('v1/webhook_endpoints')) {
+      if (req.method === 'GET') return [200, { data: [...webhooks.values()] }];
+      const f = nest(raw), id = path.split('/')[2] ?? 'we_' + randomUUID().slice(0, 12);
+      const w = { status: 'enabled', ...webhooks.get(id), id, url: f.url, enabled_events: Object.values(f.enabled_events) };
+      if (f.disabled === 'false') w.status = 'enabled';
+      webhooks.set(id, w);
+      return [200, w];
     }
     const m = /^pay\/([^/]+)(?:\/(ok|no))?$/.exec(path);
     if (m && sessions.has(m[1])) {
@@ -275,7 +289,7 @@ export async function startBackend({ port = 54321, pgPort = 54392, siteUrl = 'ht
   });
   await new Promise((ok, no) => server.once('error', no).listen(port, '127.0.0.1', ok));
   return {
-    base, admin, env, send, subs, sessions, pay, subObject, invoice, webhookSecret,
+    base, admin, env, send, subs, sessions, pay, subObject, invoice, events, webhooks,
     async stop() {
       server.closeAllConnections();
       await new Promise((r) => server.close(r));
@@ -287,9 +301,6 @@ export async function startBackend({ port = 54321, pgPort = 54392, siteUrl = 'ht
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const s = await startBackend({ port: Number(process.env.PORT ?? 54321), siteUrl: process.env.SITE_URL, payments: process.env.PAYMENTS === '1' });
-  // The first gym that is created may take (pretend) payments.
-  if (process.env.PAYMENTS === '1') Object.defineProperty(s.env, 'STRIPE_GYM_ID', { get: () => s.firstGym });
-  setInterval(async () => { if (!s.firstGym) s.firstGym = (await s.admin.query('select owner_id from gym_settings limit 1')).rows[0]?.owner_id; }, 500);
+  const s = await startBackend({ port: Number(process.env.PORT ?? 54321), payments: process.env.PAYMENTS === '1' });
   console.log(`Local backend ready: ${s.base}`);
 }

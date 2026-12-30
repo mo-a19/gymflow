@@ -12,7 +12,8 @@ import { Dropdown, Modal, useConfirm } from '@/components/ui/overlay';
 import { useToast } from '@/components/ui/toast';
 import { PayBadge, fmtDay, useMoney } from '@/components/gym';
 import { METHODS, PaymentModal, methodLabel } from '@/components/PaymentModal';
-import { onlinePaymentsBuiltIn } from '@/lib/portal';
+import { onlinePaymentsOn } from '@/lib/portal';
+import { supabase } from '@/lib/datasource';
 
 type Filter = 'all' | PayState;
 const PAGE = 15;
@@ -31,6 +32,11 @@ export default function Payments() {
   const [page, setPage] = useState(1);
   const [recordOpen, setRecordOpen] = useState(false);
   const [paying, setPaying] = useState<Payment | null>(null);
+  const [online, setOnline] = useState(false);
+
+  useEffect(() => {
+    if (mode !== 'demo' && supabase) void onlinePaymentsOn(supabase).then(setOnline);
+  }, [mode]);
 
   useEffect(() => {
     setPage(1);
@@ -96,7 +102,7 @@ export default function Payments() {
       <div className="mb-4 flex gap-2.5 rounded-xl border border-line bg-white px-4 py-3 text-[12.5px] text-ink-muted">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-flame" />
         <span>
-          {onlinePaymentsBuiltIn && mode !== 'demo' ? (
+          {online ? (
             <>
               <b className="text-ink">Members can pay online with Stripe.</b> Those payments appear here by themselves. Record cash, card and bank payments by hand.
             </>

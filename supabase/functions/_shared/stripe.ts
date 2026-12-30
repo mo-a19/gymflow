@@ -14,7 +14,7 @@ export async function sign(secret: string, payload: string): Promise<string> {
 }
 
 /** Compare without stopping at the first difference, so timing gives nothing away. */
-function same(a: string, b: string) {
+export function same(a: string, b: string) {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -67,7 +67,7 @@ export function stripeClient(secretKey: string, base = 'https://api.stripe.com',
       body: method === 'POST' ? query : undefined,
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`Stripe answered ${res.status}: ${json?.error?.message ?? 'unknown error'}`);
+    if (!res.ok) throw Object.assign(new Error(`Stripe answered ${res.status}: ${json?.error?.message ?? 'unknown error'}`), { stripeStatus: res.status, param: json?.error?.param });
     return json;
   };
 }

@@ -10,7 +10,7 @@ import { useConfirm } from '@/components/ui/overlay';
 import { useToast } from '@/components/ui/toast';
 import { supabase } from '@/lib/datasource';
 import { daysUntil, effectiveStatus, paymentState } from '@/lib/logic';
-import { DemoPortal, SupabasePortal, onlinePaymentsBuiltIn, type MemberHome, type PortalClass, type PortalSource } from '@/lib/portal';
+import { DemoPortal, SupabasePortal, type MemberHome, type PortalClass, type PortalSource } from '@/lib/portal';
 import { WEEKDAYS, type Member } from '@/lib/types';
 import { useLive } from '@/lib/useLive';
 import { formatCurrency } from '@/lib/utils';
@@ -113,7 +113,7 @@ function Renewal({ home, source, reload }: PageProps) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (onlinePaymentsBuiltIn) source.billing('status').then((r) => setReady(!!r.enabled), () => setReady(false));
+    source.billing('status').then((r) => setReady(!!r?.enabled), () => setReady(false));
   }, [source]);
   const run = async (action: 'checkout' | 'cancel' | 'resume') => {
     setBusy(true);

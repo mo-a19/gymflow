@@ -29,7 +29,7 @@ Dates are generated relative to today, so the demo always looks current. Use **P
 
 ### Payments
 - **By hand:** *Record payment* writes down money you received at the desk or by bank. No card is charged.
-- **Online (off by default):** members pay with Stripe Checkout. It stays off until the Stripe keys are set and the site is built with `VITE_ONLINE_PAYMENTS=on`. The demo never takes payments, and the prices on the landing page are only an example.
+- **Online (off by default):** members pay with Stripe Checkout. It needs one setting, `STRIPE_SECRET_KEY` in the Supabase function secrets, and stays off until that is there. The demo never takes payments, and the prices on the landing page are only an example.
 
 ---
 
@@ -86,14 +86,14 @@ Node 18+ (20 recommended).
 
 ## Connecting Supabase
 
-Follow part 1 of [docs/SETUP.md](docs/SETUP.md): run the five files in `supabase/migrations` in order, then put the two public values in `.env.local`.
+Follow part 1 of [docs/SETUP.md](docs/SETUP.md): run the files in `supabase/migrations` in order, then put the two public values in `.env.local`.
 
 ### Security model
 - Every row belongs to one gym (`owner_id`). Row-level security decides per role what a login can read and change. The screens hide what a role cannot use, but the database is what stops it.
 - Members and trainers have almost no direct table access. They use database functions that only return their own data.
-- Members can only change their own bookings. Memberships change only through staff or a signed Stripe message.
+- Members can only change their own bookings. Memberships change only through staff or a payment that Stripe confirms.
 - Invite links and check-in codes work once and are stored only as hashes. Links stop after 7 days, codes after 60 seconds.
-- The Stripe webhook checks the signature, and an event that arrives twice counts once.
+- The Stripe webhook reads every event back from Stripe with the secret key before it believes it (or checks the signature, if you set your own signing secret). An event that arrives twice counts once.
 - The database enforces the business rules as well as the UI:
   - a partial unique index allows one open check-in per member;
   - triggers block check-ins on expired or inactive memberships, overbooking and bookings for cancelled classes;
@@ -133,7 +133,7 @@ src/
                            Plans, Attendance, Payments, Classes, Settings,
                            Join, NewGym, ResetPassword, portal/ (member, trainer)
 supabase/
-  migrations/              0001 to 0006, run in order
+  migrations/              0001 to 0007, run in order
   functions/               stripe-billing and stripe-webhook + tests
   tests/                   SQL tests for rules, roles and gyms
   local/                   test backend for this computer
@@ -145,10 +145,10 @@ supabase/
 cd supabase/local
 npm install
 npm run test:sql      # roles, rules and gym separation on a real PostgreSQL
-npm run test:stripe   # payments with signed pretend Stripe messages
+npm run test:stripe   # payments with a pretend Stripe
 npm start             # local backend for the app; set PAYMENTS=1 for a pretend payment page
 ```
 
 **Also checked by hand on a hosted Supabase project:** owner sign-up with the confirmation email, a member, a check-in, a payment record, an invite link, a trainer, a class and a booking.
 
-**Not tested yet:** member and staff logins on the hosted project, custom email sending, real Stripe keys, and Hostinger.
+**Not tested yet:** member and staff logins on the hosted project, custom email sending, and payments with a real Stripe key.
