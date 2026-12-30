@@ -77,7 +77,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async signUp(email, password, returnTo = '/app') {
       if (!supabase) throw new Error('Supabase is not configured for this deployment. Use the demo instead.');
       const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin + returnTo } });
-      if (error) throw new Error(error.message === 'User already registered' ? 'This email already has a login. Sign in instead.' : error.message);
+      if (error) throw new Error(error.message === 'User already registered' ? 'This email already has a login. Sign in instead.' : emailProblem(error) ?? error.message);
       localStorage.removeItem(MODE_KEY);
       setDemo(false);
       return data.session ? 'signed-in' : 'confirm-email';
@@ -85,7 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async forgotPassword(email) {
       if (!supabase) throw new Error('Supabase is not configured for this deployment.');
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
-      if (error) throw new Error(error.message);
+      if (error) throw new Error(emailProblem(error) ?? error.message);
     },
     async setPassword(password) {
       if (!supabase) throw new Error('Supabase is not configured for this deployment.');
@@ -99,6 +99,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
   };
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
+}
+/** Clear words for the cases where Supabase cannot send its email yet. */
+function emailProblem(e: { code?: string; message: string }): string | null {
+  if (e.code === 'over_email_send_rate_limit') return 'Too many emails were sent just now. Please try again in an hour.';
+  if (e.code === 'email_address_not_authorized' || /not authorized|error sending/i.test(e.message)) return 'We cannot send emails to new addresses yet. You can try the demo instead.';
+  return null;
 }
 export function useSession() {
   const c = useContext(SessionCtx);
