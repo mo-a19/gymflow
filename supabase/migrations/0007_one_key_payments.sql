@@ -6,6 +6,7 @@ create table if not exists private.payment_gym (
   -- Kept as an empty row when that gym is deleted, so payments stop and do not move to somebody else.
   gym_id   uuid references auth.users (id) on delete set null
 );
+alter table private.payment_gym enable row level security;
 revoke all on private.payment_gym from public, anon, authenticated;
 
 insert into private.payment_gym (gym_id)
