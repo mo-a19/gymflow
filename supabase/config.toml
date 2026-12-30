@@ -1,0 +1,11 @@
+# Settings for the Supabase command line tool.
+project_id = "gymflow"
+
+# Checks the login itself: it asks the database with the caller's own token, and the
+# database refuses callers without one. (The gateway check does not know the new signing keys.)
+[functions.stripe-billing]
+verify_jwt = false
+
+# Stripe cannot log in. This function checks Stripe's signature instead.
+[functions.stripe-webhook]
+verify_jwt = false

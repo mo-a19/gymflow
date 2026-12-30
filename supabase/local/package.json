@@ -1,0 +1,16 @@
+{
+  "name": "gymflow-local-backend",
+  "private": true,
+  "type": "module",
+  "description": "Local test backend for GymFlow: real PostgreSQL plus a small stand-in for the Supabase REST and Auth APIs. For development and tests only.",
+  "scripts": {
+    "test:sql": "node run-sql-tests.mjs",
+    "test:stripe": "node --test ../functions/tests/",
+    "start": "node server.mjs"
+  },
+  "devDependencies": {
+    "@embedded-postgres/windows-x64": "^17.12.0-beta.19",
+    "embedded-postgres": "^17.12.0-beta.19",
+    "pg": "^8.23.1"
+  }
+}

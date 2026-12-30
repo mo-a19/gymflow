@@ -1,4 +1,6 @@
 node_modules
+supabase/local/node_modules
+supabase/functions/.env
 dist
 .env
 .env.local
