@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Building2, Clock, Pencil, Plus, Save, Trash2, User, Users, Dumbbell } from 'lucide-react';
 import { useGym, useSession, type TrainerInput } from '@/lib/store';
 import { WEEKDAYS, type GymSettings, type Trainer } from '@/lib/types';
-import { isEmail } from '@/lib/utils';
+import { isEmail, pluralize } from '@/lib/utils';
 import { PageHeader, Tabs } from '@/components/ui/data';
 import { Avatar, Badge, Button, Card, Field, Input, Select, Switch } from '@/components/ui/primitives';
 import { Modal, useConfirm } from '@/components/ui/overlay';
@@ -205,7 +205,7 @@ function Trainers() {
                 {t.name} {!t.active && <Badge>Inactive</Badge>}
               </div>
               <div className="truncate text-[12px] text-ink-muted">
-                {t.specialty || 'No specialty'} · {t.email || 'no email'} · {classCount(t.id)} classes
+                {t.specialty || 'No specialty'} · {t.email || 'no email'} · {pluralize(classCount(t.id), 'class', 'classes')}
               </div>
             </div>
             <Switch
@@ -318,7 +318,10 @@ function TrainerModal({ open, trainer, onClose }: { open: boolean; trainer: Trai
         <Field label="Email" htmlFor="t-email" error={errors.email}>
           <Input id="t-email" type="email" value={form.email} invalid={!!errors.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         </Field>
-        <Switch checked={form.active} onChange={(v) => setForm({ ...form, active: v })} label="Active" />
+        <div className="flex items-center gap-2.5 text-[13.5px]">
+          <Switch checked={form.active} onChange={(v) => setForm({ ...form, active: v })} label="Active" />
+          {form.active ? 'Active: can be picked for new classes' : 'Not active: hidden when you plan a class'}
+        </div>
         <button type="submit" className="hidden" />
       </form>
     </Modal>

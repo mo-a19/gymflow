@@ -149,4 +149,6 @@ npm run test:stripe   # payments with signed pretend Stripe messages
 npm start             # local backend for the app; set PAYMENTS=1 for a pretend payment page
 ```
 
-**Not tested yet:** a hosted Supabase project (including its emails), real Stripe keys, and Hostinger.
+**Also checked by hand on a hosted Supabase project:** owner sign-up with the confirmation email, a member, a check-in, a payment record, an invite link, a trainer, a class and a booking.
+
+**Not tested yet:** member and staff logins on the hosted project, custom email sending, real Stripe keys, and Hostinger.

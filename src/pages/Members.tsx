@@ -1,3 +1,4 @@
+import { pluralize } from '@/lib/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Archive, ArchiveRestore, Eye, MoreHorizontal, Pencil, ScanLine, UserPlus, Users } from 'lucide-react';
@@ -83,7 +84,7 @@ export default function Members() {
     <div>
       <PageHeader
         title="Members"
-        description={`${counts.all} members · ${counts.active + counts.expiring} with an active membership`}
+        description={`${pluralize(counts.all, 'member')} · ${counts.active + counts.expiring} with an active membership`}
         actions={
           <Button
             onClick={() => {

@@ -65,7 +65,7 @@ export default function Classes() {
       <Card>
         <div className="flex flex-col gap-2 border-b border-line sm:flex-row sm:items-end sm:justify-between sm:pr-4">
           <Tabs<View>
-            className="border-b-0 px-4"
+            className="px-4 shadow-none"
             value={view}
             onChange={setView}
             tabs={[
@@ -341,7 +341,7 @@ function ClassModal({ open, cls, onClose }: { open: boolean; cls: GymClass | nul
     else if (form.end_time <= form.start_time) e.end_time = 'Must be after the start time.';
     if (!cls && form.class_date === today() && form.start_time && new Date(`${form.class_date}T${form.start_time}`) < new Date()) e.start_time = 'This time has already passed.';
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > 500) e.capacity = 'Capacity must be a whole number from 1 to 500.';
-    else if (capacity < booked) e.capacity = `${booked} members are already booked.`;
+    else if (capacity < booked) e.capacity = booked === 1 ? '1 member is already booked.' : `${booked} members are already booked.`;
     setErrors(e);
     if (Object.values(e).some(Boolean)) return;
     setSaving(true);

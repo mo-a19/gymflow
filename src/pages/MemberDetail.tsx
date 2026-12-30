@@ -1,3 +1,4 @@
+import { pluralize } from '@/lib/utils';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Archive, ArchiveRestore, ArrowLeft, CalendarDays, CreditCard, LogIn, LogOut, Mail, Pencil, Phone, RefreshCw, UserX } from 'lucide-react';
@@ -166,7 +167,7 @@ export default function MemberDetail() {
             <span>Joined {fmtDay(m.join_date)}</span>
             <span>Expires {fmtDay(m.expiry_date)}</span>
           </div>
-          <p className="mt-3 text-[13px] font-medium">{left < 0 ? `Expired ${-left} days ago` : left === 0 ? 'Expires today' : `${left} days remaining`}</p>
+          <p className="mt-3 text-[13px] font-medium">{left < 0 ? `Expired ${pluralize(-left, 'day')} ago` : left === 0 ? 'Expires today' : `${pluralize(left, 'day')} remaining`}</p>
           {m.status !== 'archived' && status !== 'expired' && (
             <Button variant="soft" size="sm" className="mt-3" onClick={() => setPayOpen({ renew: true })}>
               <RefreshCw className="h-3.5 w-3.5" /> Renew membership
@@ -175,7 +176,7 @@ export default function MemberDetail() {
         </Card>
         <Card className="grid grid-cols-3 divide-x divide-line p-0 lg:col-span-2">
           {[
-            { label: 'Total paid', value: money(totalPaid), sub: `${payments.filter((p) => p.status === 'paid').length} payments` },
+            { label: 'Total paid', value: money(totalPaid), sub: pluralize(payments.filter((p) => p.status === 'paid').length, 'payment') },
             { label: 'Visits (30 days)', value: visits30, sub: `${visits.length} all time` },
             { label: 'Outstanding', value: money(outstanding.reduce((a, p) => a + p.amount, 0)), sub: `${outstanding.length} pending` },
           ].map((s) => (

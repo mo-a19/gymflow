@@ -4,7 +4,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { Activity as ActivityIcon, AlertCircle, ArrowRight, CalendarDays, CreditCard, DollarSign, ScanLine, Tags, UserCheck, UserPlus, Users } from 'lucide-react';
 import { useGym } from '@/lib/store';
 import { checkinsByDay, classStart, dashboardStats, isUpcoming, revenueByMonth } from '@/lib/logic';
-import { addDays, isoDay, lastMonths, monthLabel, timeAgo } from '@/lib/utils';
+import { addDays, isoDay, lastMonths, monthLabel, timeAgo, pluralize } from '@/lib/utils';
 import type { Activity } from '@/lib/types';
 import { PageHeader, StatCard } from '@/components/ui/data';
 import { Avatar, Badge, Button, Card, CardHeader } from '@/components/ui/primitives';
@@ -103,7 +103,7 @@ export default function Dashboard() {
         </Card>
         )}
         <Card className={owner ? 'xl:col-span-2' : 'xl:col-span-5'}>
-          <CardHeader title="Attendance" subtitle="Check-ins, last 14 days" action={<Badge tone="neutral">{totalVisits14} visits</Badge>} />
+          <CardHeader title="Attendance" subtitle="Check-ins, last 14 days" action={<Badge tone="neutral">{pluralize(totalVisits14, 'visit')}</Badge>} />
           <div className="h-[260px] px-2 pb-4 pt-2" data-testid="attendance-chart">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={visits} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
