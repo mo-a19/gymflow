@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, BarChart3, CalendarCheck, Check, CreditCard, Menu, ScanLine, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
+import { ArrowRight, ArrowUp, BarChart3, CalendarCheck, Check, CreditCard, Menu, ScanLine, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
+import { supabaseConfigured } from '@/lib/datasource';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { GymLogo } from '@/components/Shell';
@@ -245,28 +246,78 @@ export default function Landing() {
       </section>
 
       {/* ------------------------------------------------ footer */}
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-[13px] text-ink-muted sm:flex-row">
-          <div className="flex items-center gap-2">
-            <GymLogo size={24} />
-            <span className="font-display font-bold text-ink">GymFlow</span>
-            <span>· Gym management MVP</span>
-          </div>
-          <div className="flex gap-6">
-            <a href="#features" className="hover:text-ink">
-              Features
-            </a>
-            <a href="#pricing" className="hover:text-ink">
-              Pricing
-            </a>
-            <Link to="/login" className="hover:text-ink">
-              Login
-            </Link>
-          </div>
-          <span>© {new Date().getFullYear()} GymFlow. Demo product.</span>
-        </div>
-      </footer>
+      <Footer onDemo={demo} loggedIn={!!mode} />
     </div>
+  );
+}
+
+const DEMO_VIEWS = [
+  { to: '/demo?as=owner', label: 'Owner' },
+  { to: '/demo?as=front_desk', label: 'Front desk' },
+  { to: '/demo?as=trainer', label: 'Trainer' },
+  { to: '/demo?as=member', label: 'Member' },
+];
+
+function Footer({ onDemo, loggedIn }: { onDemo: () => void; loggedIn: boolean }) {
+  const link = 'inline-block py-1.5 text-[14px] text-white/60 transition hover:text-white';
+  return (
+    <footer className="relative overflow-hidden bg-charcoal text-white">
+      <div className="pointer-events-none absolute -left-32 -top-40 h-80 w-80 rounded-full bg-flame/15 blur-3xl" />
+      <div className="relative mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-5 pb-12 pt-16 sm:grid-cols-3 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
+        <div className="col-span-2 sm:col-span-3 lg:col-span-1 lg:pr-10">
+          <Link to="/" className="inline-flex items-center gap-2.5">
+            <GymLogo size={34} />
+            <span className="font-display text-xl font-bold">GymFlow</span>
+          </Link>
+          <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-white/60">Members, check-ins, classes and payments in one place, for small gyms and studios.</p>
+          <button onClick={onDemo} className="group mt-6 inline-flex items-center gap-2 rounded-lg bg-flame px-4 py-2.5 text-[14px] font-semibold transition hover:bg-flame-2">
+            Try the live demo <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+          </button>
+        </div>
+        <FooterColumn title="Product">
+          <li><a href="#features" className={link}>Features</a></li>
+          <li><a href="#how" className={link}>How it works</a></li>
+          <li><a href="#pricing" className={link}>Pricing</a></li>
+        </FooterColumn>
+        <FooterColumn title="Demo views">
+          {DEMO_VIEWS.map((v) => (
+            <li key={v.to}><Link to={v.to} className={link}>{v.label}</Link></li>
+          ))}
+        </FooterColumn>
+        <FooterColumn title="Account">
+          {loggedIn ? (
+            <li><Link to="/app" className={link}>Open dashboard</Link></li>
+          ) : (
+            <>
+              <li><Link to="/login" className={link}>Log in</Link></li>
+              {supabaseConfigured && (
+                <>
+                  <li><Link to="/login?form=signup" className={link}>Create an account</Link></li>
+                  <li><Link to="/login?form=forgot" className={link}>Forgot password</Link></li>
+                </>
+              )}
+            </>
+          )}
+        </FooterColumn>
+      </div>
+      <div className="relative border-t border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-6 text-[13px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
+          <span>© {new Date().getFullYear()} GymFlow. Demo product with fictional data.</span>
+          <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 self-start transition hover:text-white sm:self-auto">
+            Back to top <ArrowUp className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+function FooterColumn({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <nav aria-label={title}>
+      <h2 className="font-display text-[14px] font-bold">{title}</h2>
+      <ul className="mt-3 space-y-0.5">{children}</ul>
+    </nav>
   );
 }
 

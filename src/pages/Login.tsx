@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Dumbbell, FlaskConical, Info, Lock, Mail } from 'lucide-react';
 import { useSession } from '@/lib/store';
 import { supabaseConfigured } from '@/lib/datasource';
@@ -12,7 +12,11 @@ export default function Login() {
   const session = useSession();
   const navigate = useNavigate();
   const toast = useToast();
-  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
+  const [params] = useSearchParams();
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>(() => {
+    const form = params.get('form'); // links such as /login?form=signup
+    return supabaseConfigured && (form === 'signup' || form === 'forgot') ? form : 'signin';
+  });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
