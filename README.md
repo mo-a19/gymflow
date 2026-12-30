@@ -133,7 +133,7 @@ src/
                            Plans, Attendance, Payments, Classes, Settings,
                            Join, NewGym, ResetPassword, portal/ (member, trainer)
 supabase/
-  migrations/              0001 to 0005, run in order
+  migrations/              0001 to 0006, run in order
   functions/               stripe-billing and stripe-webhook + tests
   tests/                   SQL tests for rules, roles and gyms
   local/                   test backend for this computer

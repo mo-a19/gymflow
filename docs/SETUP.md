@@ -21,6 +21,7 @@ You need Node 20 or newer on your computer, and this project folder.
    - `supabase/migrations/0003_qr_checkin.sql`
    - `supabase/migrations/0004_online_payments.sql`
    - `supabase/migrations/0005_member_and_trainer_pages.sql`
+   - `supabase/migrations/0006_close_trigger_functions.sql`
 3. Open **Authentication > URL Configuration**.
    - *Site URL*: your website, for example `https://yourdomain.com`
    - *Redirect URLs*: add `https://yourdomain.com/**`
