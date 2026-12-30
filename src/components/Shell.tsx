@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DemoViewSwitch } from './DemoViewSwitch';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { supabaseConfigured } from '@/lib/datasource';
 import { BrandIcon } from './Brand';
 import { CalendarDays, CreditCard, FlaskConical, Home, LayoutDashboard, LogOut, Menu, RotateCcw, ScanLine, Search, Settings, Tags, Users, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -72,6 +73,11 @@ export function Shell({ children }: { children: ReactNode }) {
             <FlaskConical className="h-3.5 w-3.5" /> Demo mode
           </div>
           Fictional people and payments, stored in this browser.
+          {supabaseConfigured && (
+            <Link to="/login?form=signup" className="mt-1.5 block font-semibold text-flame-2 hover:underline">
+              Create your own gym
+            </Link>
+          )}
         </div>
       )}
       <div className="border-t border-white/10 p-3">

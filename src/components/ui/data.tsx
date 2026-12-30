@@ -102,7 +102,7 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn('flex gap-1 overflow-x-auto border-b border-line', className)} role="tablist">
+    <div className={cn('flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_#ececf0]', className)} role="tablist">
       {tabs.map((t) => (
         <button
           key={t.value}
@@ -110,7 +110,7 @@ export function Tabs<T extends string>({
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
           className={cn(
-            '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors',
+            'flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors',
             value === t.value ? 'border-ink text-ink' : 'border-transparent text-ink-muted hover:text-ink',
           )}
         >

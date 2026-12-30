@@ -24,7 +24,8 @@ export default function Login() {
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
-    if (session.ready && session.mode) navigate('/app', { replace: true });
+    // Someone who is trying the demo can still log in or make an account.
+    if (session.ready && (session.mode === 'supabase' || (session.mode && !supabaseConfigured))) navigate('/app', { replace: true });
   }, [session.ready, session.mode, navigate]);
 
   const submit = async (e: React.FormEvent) => {

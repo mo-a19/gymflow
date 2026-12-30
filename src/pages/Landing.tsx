@@ -30,6 +30,7 @@ const PRICING = [
 export default function Landing() {
   const { startDemo, mode } = useSession();
   const navigate = useNavigate();
+  const loggedIn = supabaseConfigured ? mode === 'supabase' : !!mode;
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -67,8 +68,8 @@ export default function Landing() {
           </Link>
           <nav className="hidden items-center gap-7 text-[14px] text-white/70 md:flex">{nav}</nav>
           <div className="ml-auto hidden items-center gap-2 md:flex">
-            <Link to={mode ? '/app' : '/login'} className="rounded-lg px-3.5 py-2 text-[14px] font-medium text-white/80 hover:text-white">
-              {mode ? 'Open dashboard' : 'Login'}
+            <Link to={loggedIn ? '/app' : '/login'} className="rounded-lg px-3.5 py-2 text-[14px] font-medium text-white/80 hover:text-white">
+              {loggedIn ? 'Open dashboard' : 'Login'}
             </Link>
             <button onClick={demo} className="rounded-lg bg-flame px-4 py-2 text-[14px] font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,90,31,.8)] transition hover:bg-flame-2">
               Try demo
@@ -245,7 +246,7 @@ export default function Landing() {
       </section>
 
       {/* ------------------------------------------------ footer */}
-      <Footer onDemo={demo} loggedIn={!!mode} />
+      <Footer onDemo={demo} loggedIn={loggedIn} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { Activity, Attendance, Booking, GymClass, GymData, GymSettings, Member, Payment, Plan, Role, Staff, Trainer } from './types';
-import { DEMO_KEY, DemoSource, SupabaseSource, friendlyDbError, supabase, supabaseConfigured, type DataSource, type InviteInput } from './datasource';
+import { DEMO_KEY, DemoSource, SupabaseSource, friendlyDbError, supabase, supabaseConfigured, openedFromEmail, type DataSource, type InviteInput } from './datasource';
 import { accessProblem, activeVisit, today } from './logic';
 import { generateDemoData, newId } from './seed';
 import { isEmail, round2 } from './utils';
@@ -28,7 +28,11 @@ const ROLE_KEY = 'gymflow:demo:role';
 const ROLES: Role[] = ['owner', 'front_desk', 'trainer', 'member'];
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [demo, setDemo] = useState(() => localStorage.getItem(MODE_KEY) === 'demo');
+  const [demo, setDemo] = useState(() => {
+    // A link from an email is for a real account, so it must not end up in the demo.
+    if (supabaseConfigured && openedFromEmail) localStorage.removeItem(MODE_KEY);
+    return localStorage.getItem(MODE_KEY) === 'demo';
+  });
   const [demoRole, setRole] = useState<Role>(() => {
     const r = localStorage.getItem(ROLE_KEY) as Role;
     return ROLES.includes(r) ? r : 'owner';

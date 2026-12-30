@@ -164,6 +164,8 @@ export class DemoSource implements DataSource {
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const supabaseConfigured = Boolean(url && anonKey);
+/** True when this page was opened from a link in an email (confirm, new password). Read before Supabase cleans the address. */
+export const openedFromEmail = /[#&?](access_token|code|error_code)=/.test(window.location.hash + window.location.search);
 export const supabase: SupabaseClient | null = supabaseConfigured ? createClient(url!, anonKey!, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
 
 /** Turn Postgres / PostgREST errors into messages an admin can act on. */
