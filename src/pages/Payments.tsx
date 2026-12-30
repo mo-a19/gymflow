@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertCircle, CheckCircle2, Clock, CreditCard, Download, Info, MoreHorizontal, Plus, Trash2, Wallet } from 'lucide-react';
-import { useGym } from '@/lib/store';
+import { useGym, type PaymentInput } from '@/lib/store';
 import { paymentState, revenueByMonth, type PayState } from '@/lib/logic';
 import type { Payment } from '@/lib/types';
 import { downloadBlob, lastMonths, monthKey, monthLabel } from '@/lib/utils';
@@ -12,12 +12,14 @@ import { Dropdown, Modal, useConfirm } from '@/components/ui/overlay';
 import { useToast } from '@/components/ui/toast';
 import { PayBadge, fmtDay, useMoney } from '@/components/gym';
 import { METHODS, PaymentModal, methodLabel } from '@/components/PaymentModal';
+import { onlinePaymentsBuiltIn } from '@/lib/portal';
 
 type Filter = 'all' | PayState;
 const PAGE = 15;
 
 export default function Payments() {
-  const { data, deletePayment } = useGym();
+  const { data, deletePayment, role, mode } = useGym();
+  const owner = role === 'owner';
   const money = useMoney();
   const toast = useToast();
   const confirm = useConfirm();
@@ -79,7 +81,7 @@ export default function Payments() {
     <div>
       <PageHeader
         title="Payments"
-        description="Manual payment records — track what’s paid, pending and overdue."
+        description="See what is paid, pending, overdue or failed."
         actions={
           <>
             <Button variant="secondary" onClick={exportCsv} disabled={rows.length === 0}>
@@ -94,16 +96,25 @@ export default function Payments() {
       <div className="mb-4 flex gap-2.5 rounded-xl border border-line bg-white px-4 py-3 text-[12.5px] text-ink-muted">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-flame" />
         <span>
-          <b className="text-ink">No payment gateway is connected.</b> Every entry here is a manual record of money collected outside GymFlow{data.payments.some((p) => p.reference.startsWith('DEMO-')) ? '; entries with a DEMO- reference are fictional sample data' : ''}.
+          {onlinePaymentsBuiltIn && mode !== 'demo' ? (
+            <>
+              <b className="text-ink">Members can pay online with Stripe.</b> Those payments appear here by themselves. Record cash, card and bank payments by hand.
+            </>
+          ) : (
+            <>
+              <b className="text-ink">Online payment is off.</b> You record every payment here by hand{data.payments.some((p) => p.reference.startsWith('DEMO-')) ? '. Payments with a DEMO- reference are fictional' : ''}.
+            </>
+          )}
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard label="Revenue this month" value={money(totals.month)} icon={<Wallet />} hint={`${totals.monthCount} completed payment${totals.monthCount === 1 ? '' : 's'}`} />
+      <div className={owner ? 'grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4' : 'grid grid-cols-2 gap-3 sm:gap-4'}>
+        {owner && <StatCard label="Revenue this month" value={money(totals.month)} icon={<Wallet />} hint={`${totals.monthCount} completed payment${totals.monthCount === 1 ? '' : 's'}`} />}
         <StatCard label="Pending" value={money(totals.sum(totals.pending))} icon={<Clock />} hint={`${totals.pending.length} not yet due`} />
         <StatCard label="Overdue" value={money(totals.sum(totals.overdue))} icon={<AlertCircle />} hint={`${totals.overdue.length} past due date`} />
-        <StatCard label="Collected all time" value={money(totals.all, { compact: totals.all >= 100000 })} icon={<CheckCircle2 />} hint="Completed payments only" />
+        {owner && <StatCard label="Collected all time" value={money(totals.all, { compact: totals.all >= 100000 })} icon={<CheckCircle2 />} hint="Completed payments only" />}
       </div>
 
+      {owner && (
       <Card className="mt-4">
         <CardHeader title="Monthly revenue" subtitle="Completed payments by month paid, last 12 months" />
         <div className="h-[200px] px-2 pb-4">
@@ -118,6 +129,7 @@ export default function Payments() {
           </ResponsiveContainer>
         </div>
       </Card>
+      )}
 
       <Card className="mt-4">
         <Tabs<Filter>
@@ -129,6 +141,7 @@ export default function Payments() {
             { value: 'paid', label: 'Paid', count: withState.filter((x) => x.s === 'paid').length },
             { value: 'pending', label: 'Pending', count: totals.pending.length },
             { value: 'overdue', label: 'Overdue', count: totals.overdue.length },
+            ...(withState.some((x) => x.s === 'failed') || filter === 'failed' ? [{ value: 'failed' as const, label: 'Failed', count: withState.filter((x) => x.s === 'failed').length }] : []),
           ]}
         />
         <div className="flex flex-col gap-2 p-4 sm:flex-row">
@@ -140,6 +153,7 @@ export default function Payments() {
                 {m.label}
               </option>
             ))}
+            <option value="online">Online</option>
           </Select>
           <Select value={month} onChange={(e) => setMonth(e.target.value)} className="h-9 sm:w-44" aria-label="Filter by month">
             <option value="all">All months</option>
@@ -189,7 +203,7 @@ export default function Payments() {
                         <PayBadge state={s} />
                       </Td>
                       <Td>
-                        <Dropdown
+                        {p.method !== 'online' && (owner || p.status === 'pending') && <Dropdown
                           trigger={({ toggle }) => (
                             <Button variant="ghost" size="icon-sm" onClick={toggle} aria-label="Payment actions">
                               <MoreHorizontal className="h-4 w-4" />
@@ -197,7 +211,7 @@ export default function Payments() {
                           )}
                           items={[
                             ...(p.status === 'pending' ? [{ label: 'Mark as paid', icon: <CheckCircle2 />, onClick: () => setPaying(p) }] : []),
-                            {
+                            ...(owner ? [{
                               label: 'Delete record',
                               icon: <Trash2 />,
                               danger: true,
@@ -210,9 +224,9 @@ export default function Payments() {
                                   toast.error((e as Error).message);
                                 }
                               },
-                            },
+                            }] : []),
                           ]}
-                        />
+                        />}
                       </Td>
                     </tr>
                   ))}
@@ -233,12 +247,12 @@ function MarkPaidModal({ payment, onClose }: { payment: Payment | null; onClose:
   const { data, markPaid } = useGym();
   const toast = useToast();
   const money = useMoney();
-  const [method, setMethod] = useState<Payment['method']>('cash');
+  const [method, setMethod] = useState<PaymentInput['method']>('cash');
   const [renew, setRenew] = useState(true);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (payment) {
-      setMethod(payment.method);
+      setMethod(payment.method === 'online' ? 'card' : payment.method);
       setRenew(!!payment.plan_id);
     }
   }, [payment]);
@@ -278,7 +292,7 @@ function MarkPaidModal({ payment, onClose }: { payment: Payment | null; onClose:
     >
       <div className="space-y-4">
         <Field label="Payment method" htmlFor="mp-method">
-          <Select id="mp-method" value={method} onChange={(e) => setMethod(e.target.value as Payment['method'])}>
+          <Select id="mp-method" value={method} onChange={(e) => setMethod(e.target.value as PaymentInput['method'])}>
             {METHODS.map((m) => (
               <option key={m.value} value={m.value}>
                 {m.label}

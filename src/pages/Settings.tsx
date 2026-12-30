@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, Clock, ImagePlus, Pencil, Plus, Save, Trash2, User, Dumbbell } from 'lucide-react';
+import { Building2, Clock, ImagePlus, Pencil, Plus, Save, Trash2, User, Users, Dumbbell } from 'lucide-react';
 import { useGym, useSession, type TrainerInput } from '@/lib/store';
 import { WEEKDAYS, type GymSettings, type Trainer } from '@/lib/types';
 import { isEmail } from '@/lib/utils';
@@ -8,8 +8,9 @@ import { Avatar, Badge, Button, Card, Field, Input, Select, Switch } from '@/com
 import { Modal, useConfirm } from '@/components/ui/overlay';
 import { useToast } from '@/components/ui/toast';
 import { GymLogo } from '@/components/Shell';
+import { Team } from '@/components/Team';
 
-type Tab = 'general' | 'hours' | 'profile' | 'trainers';
+type Tab = 'general' | 'hours' | 'profile' | 'trainers' | 'team';
 const DAY_LABEL: Record<(typeof WEEKDAYS)[number], string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 
 export default function SettingsPage() {
@@ -68,7 +69,7 @@ export default function SettingsPage() {
     }
   };
 
-  const saveBar = tab !== 'trainers' && (
+  const saveBar = tab !== 'trainers' && tab !== 'team' && (
     <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-4">
       {dirty && <span className="mr-auto text-[12.5px] text-ink-muted">You have unsaved changes</span>}
       <Button variant="secondary" disabled={!dirty} onClick={() => setForm(data.settings)}>
@@ -82,7 +83,7 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Settings" description="Gym profile, opening hours, your admin profile and trainers." />
+      <PageHeader title="Settings" description="Your gym, opening hours, trainers and who can log in." />
       <Card>
         <Tabs<Tab>
           className="px-4"
@@ -91,8 +92,9 @@ export default function SettingsPage() {
           tabs={[
             { value: 'general', label: <span className="inline-flex items-center gap-1.5"><Building2 className="h-3.5 w-3.5" /> Gym</span> },
             { value: 'hours', label: <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /> Hours</span> },
-            { value: 'profile', label: <span className="inline-flex items-center gap-1.5"><User className="h-3.5 w-3.5" /> Admin profile</span> },
+            { value: 'profile', label: <span className="inline-flex items-center gap-1.5"><User className="h-3.5 w-3.5" /> Your profile</span> },
             { value: 'trainers', label: <span className="inline-flex items-center gap-1.5"><Dumbbell className="h-3.5 w-3.5" /> Trainers</span>, count: data.trainers.length },
+            { value: 'team', label: <span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> Team</span>, count: data.staff.length },
           ]}
         />
 
@@ -139,6 +141,13 @@ export default function SettingsPage() {
               <Select id="s-cur" value={form.currency} onChange={(e) => set('currency', e.target.value)}>
                 {['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'PKR', 'INR', 'AED'].map((c) => (
                   <option key={c}>{c}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Time zone" htmlFor="s-tz" className="sm:col-span-2" hint="Decides when a day starts and ends for memberships, classes and check-ins.">
+              <Select id="s-tz" value={form.timezone} onChange={(e) => set('timezone', e.target.value)}>
+                {[...new Set([form.timezone, 'UTC', ...Intl.supportedValuesOf('timeZone')])].map((z) => (
+                  <option key={z}>{z}</option>
                 ))}
               </Select>
             </Field>
@@ -193,6 +202,7 @@ export default function SettingsPage() {
         )}
 
         {tab === 'trainers' && <Trainers />}
+        {tab === 'team' && <Team />}
         {saveBar}
       </Card>
     </div>

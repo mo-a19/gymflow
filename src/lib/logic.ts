@@ -36,9 +36,9 @@ export function accessProblem(m: Member | undefined): string | null {
   return null;
 }
 
-export type PayState = 'paid' | 'pending' | 'overdue';
-export function paymentState(p: Payment, on = today()): PayState {
-  if (p.status === 'paid') return 'paid';
+export type PayState = 'paid' | 'pending' | 'overdue' | 'failed';
+export function paymentState(p: Pick<Payment, 'status' | 'due_date'>, on = today()): PayState {
+  if (p.status === 'paid' || p.status === 'failed') return p.status;
   return p.due_date < on ? 'overdue' : 'pending';
 }
 

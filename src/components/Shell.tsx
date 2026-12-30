@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { DemoViewSwitch } from './DemoViewSwitch';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarDays, CreditCard, Dumbbell, FlaskConical, Home, LayoutDashboard, LogOut, Menu, RotateCcw, ScanLine, Search, Settings, Tags, Users, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -14,8 +15,8 @@ const NAV = [
   { to: '/app/attendance', label: 'Attendance', icon: ScanLine },
   { to: '/app/classes', label: 'Classes', icon: CalendarDays },
   { to: '/app/payments', label: 'Payments', icon: CreditCard },
-  { to: '/app/plans', label: 'Plans', icon: Tags },
-  { to: '/app/settings', label: 'Settings', icon: Settings },
+  { to: '/app/plans', label: 'Plans', icon: Tags, ownerOnly: true },
+  { to: '/app/settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ];
 
 export function GymLogo({ size = 34, src }: { size?: number; src?: string | null }) {
@@ -30,7 +31,7 @@ export function GymLogo({ size = 34, src }: { size?: number; src?: string | null
 export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const { data, mode } = useGym();
+  const { data, mode, role } = useGym();
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -45,7 +46,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Main">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
+        {NAV.filter((n) => role === 'owner' || !n.ownerOnly).map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
@@ -72,7 +73,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="mb-1 flex items-center gap-1.5 font-semibold text-flame-2">
             <FlaskConical className="h-3.5 w-3.5" /> Demo mode
           </div>
-          Fictional data stored in this browser. Payments are simulated records.
+          Fictional people and payments, stored in this browser.
         </div>
       )}
       <div className="border-t border-white/10 p-3">
@@ -106,11 +107,11 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 function TopBar({ onMenu }: { onMenu: () => void }) {
-  const { data, mode, resetDemo } = useGym();
+  const { mode, resetDemo, role, userName } = useGym();
   const session = useSession();
   const navigate = useNavigate();
   const confirm = useConfirm();
-  const name = data.settings.admin_name || session.email || 'Admin';
+  const name = userName || session.email || 'Owner';
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line bg-white/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
       <button onClick={onMenu} className="rounded-lg p-2 text-ink-2 hover:bg-black/5 lg:hidden" aria-label="Open navigation">
@@ -118,17 +119,19 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
       </button>
       <MemberSearch />
       <div className="ml-auto flex items-center gap-2">
-        {mode === 'demo' && <span className="hidden rounded-full bg-flame/10 px-2.5 py-1 text-[11.5px] font-semibold text-flame-dark sm:inline">Demo data</span>}
+        {mode === 'demo' && <DemoViewSwitch />}
         <Dropdown
           width="w-60"
           header={
             <div className="mb-1 border-b border-line px-2.5 pb-2.5 pt-1.5">
               <div className="truncate text-[13.5px] font-semibold">{name}</div>
-              <div className="truncate text-[12px] text-ink-muted">{session.email}</div>
+              <div className="truncate text-[12px] text-ink-muted">
+                {role === 'owner' ? 'Owner' : 'Front desk'} · {session.email}
+              </div>
             </div>
           }
           items={[
-            { label: 'Settings', icon: <Settings />, onClick: () => navigate('/app/settings') },
+            ...(role === 'owner' ? [{ label: 'Settings', icon: <Settings />, onClick: () => navigate('/app/settings') }] : []),
             ...(mode === 'demo'
               ? [
                   {

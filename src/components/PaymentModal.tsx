@@ -8,13 +8,15 @@ import { Modal } from './ui/overlay';
 import { useToast } from './ui/toast';
 import { MemberPicker, fmtDay, useMoney } from './gym';
 
-export const METHODS: { value: Payment['method']; label: string }[] = [
+type ManualMethod = PaymentInput['method'];
+/** Ways to pay that people at the desk can record. Online payments come from Stripe only. */
+export const METHODS: { value: ManualMethod; label: string }[] = [
   { value: 'cash', label: 'Cash' },
   { value: 'card', label: 'Card (in person)' },
   { value: 'bank_transfer', label: 'Bank transfer' },
   { value: 'other', label: 'Other' },
 ];
-export const methodLabel = (m: Payment['method']) => METHODS.find((x) => x.value === m)?.label ?? m;
+export const methodLabel = (m: Payment['method']) => (m === 'online' ? 'Online' : undefined) ?? METHODS.find((x) => x.value === m)?.label ?? m;
 
 /** Manual payment entry. Nothing is charged — this only records money collected outside the app. */
 export function PaymentModal({ open, onClose, memberId, renewDefault = false }: { open: boolean; onClose: () => void; memberId?: string | null; renewDefault?: boolean }) {
@@ -105,7 +107,7 @@ export function PaymentModal({ open, onClose, memberId, renewDefault = false }: 
     >
       <div className="mb-4 flex gap-2.5 rounded-lg border border-line bg-canvas px-3 py-2.5 text-[12.5px] text-ink-muted">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-subtle" />
-        <span>Manual record only. GymFlow does not connect to a payment gateway, so no card is charged and no money moves.</span>
+        <span>This only writes down money you already received. No card is charged and no money moves.</span>
       </div>
       <form
         noValidate
@@ -156,7 +158,7 @@ export function PaymentModal({ open, onClose, memberId, renewDefault = false }: 
           </Select>
         </Field>
         <Field label="Method" htmlFor="p-method">
-          <Select id="p-method" value={form.method} onChange={(e) => set('method', e.target.value as Payment['method'])}>
+          <Select id="p-method" value={form.method} onChange={(e) => set('method', e.target.value as ManualMethod)}>
             {METHODS.map((m) => (
               <option key={m.value} value={m.value}>
                 {m.label}

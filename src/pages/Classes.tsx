@@ -22,7 +22,8 @@ function dayLabel(iso: string) {
 }
 
 export default function Classes() {
-  const { data, setClassStatus } = useGym();
+  const { data, setClassStatus, role } = useGym();
+  const owner = role === 'owner';
   const toast = useToast();
   const confirm = useConfirm();
   const [view, setView] = useState<View>('upcoming');
@@ -49,9 +50,9 @@ export default function Classes() {
     <div>
       <PageHeader
         title="Classes"
-        description="Schedule group sessions, assign trainers and manage registrations."
+        description={owner ? 'Schedule group sessions, assign trainers and manage registrations.' : 'See the schedule and book members into classes.'}
         actions={
-          <Button
+          owner && <Button
             onClick={() => {
               setEditing(null);
               setFormOpen(true);
@@ -122,7 +123,7 @@ export default function Classes() {
                           <Button size="sm" variant={view === 'upcoming' ? 'dark' : 'secondary'} onClick={() => setManaging(c.id)}>
                             <Users className="h-3.5 w-3.5" /> {view === 'upcoming' ? 'Registrations' : 'Attendees'}
                           </Button>
-                          {view === 'upcoming' && (
+                          {owner && view === 'upcoming' && (
                             <>
                               <Button
                                 size="sm"
@@ -153,7 +154,7 @@ export default function Classes() {
                               </Button>
                             </>
                           )}
-                          {c.status === 'cancelled' && isUpcoming(c) && (
+                          {owner && c.status === 'cancelled' && isUpcoming(c) && (
                             <Button
                               size="sm"
                               variant="ghost"

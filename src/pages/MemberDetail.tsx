@@ -8,6 +8,7 @@ import { Avatar, Badge, Button, Card } from '@/components/ui/primitives';
 import { useConfirm } from '@/components/ui/overlay';
 import { useToast } from '@/components/ui/toast';
 import { MemberFormModal, PayBadge, StatusBadge, duration, fmtClock, fmtDay, fmtTime, useMoney } from '@/components/gym';
+import { MemberAccess } from '@/components/MemberAccess';
 import { PaymentModal, methodLabel } from '@/components/PaymentModal';
 
 export default function MemberDetail() {
@@ -188,6 +189,8 @@ export default function MemberDetail() {
         </Card>
       </div>
 
+      <MemberAccess m={m} />
+
       <Card className="mt-4">
         <Tabs
           className="px-4"
@@ -218,7 +221,7 @@ export default function MemberDetail() {
                 <tbody>
                   {payments.map((p) => (
                     <tr key={p.id}>
-                      <Td className="whitespace-nowrap">{p.paid_date ? fmtDay(p.paid_date) : `Due ${fmtDay(p.due_date)}`}</Td>
+                      <Td className="whitespace-nowrap">{p.paid_date || p.status === 'failed' ? fmtDay(p.paid_date ?? p.due_date) : `Due ${fmtDay(p.due_date)}`}</Td>
                       <Td>{data.plans.find((x) => x.id === p.plan_id)?.name ?? 'One-off'}</Td>
                       <Td>{methodLabel(p.method)}</Td>
                       <Td className="text-ink-muted">{p.reference || '—'}</Td>

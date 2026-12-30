@@ -168,8 +168,15 @@ begin
       if p.id is not null then
         update public.payments set status = 'paid', paid_date = v_today, amount = v_amount where id = p.id;
       elsif v_amount > 0 then
-        insert into public.payments (owner_id, member_id, plan_id, amount, status, method, due_date, paid_date, provider_ref)
-        values (v_gym, m.id, v_plan, v_amount, 'paid', 'online', v_today, v_today, v_ref);
+        -- The desk may already have written down this renewal as "pending". Then the online payment settles that
+        -- record, so the member does not look like they still owe money.
+        update public.payments set status = 'paid', method = 'online', paid_date = v_today, provider_ref = v_ref
+        where id = (select x.id from public.payments x where x.member_id = m.id and x.owner_id = v_gym and x.status = 'pending' and x.plan_id = v_plan and x.amount = v_amount
+                    order by x.due_date, x.created_at limit 1 for update);
+        if not found then
+          insert into public.payments (owner_id, member_id, plan_id, amount, status, method, due_date, paid_date, provider_ref)
+          values (v_gym, m.id, v_plan, v_amount, 'paid', 'online', v_today, v_today, v_ref);
+        end if;
       end if;
       -- Days the member already has are kept. An automatic renewal never ends before the period Stripe charged for.
       p_start := (to_timestamp((e ->> 'period_start')::double precision) at time zone v_tz)::date;

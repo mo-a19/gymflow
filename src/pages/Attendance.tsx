@@ -7,6 +7,7 @@ import { addDays, isoDay } from '@/lib/utils';
 import { EmptyState, PageHeader, SearchInput, Td, Th } from '@/components/ui/data';
 import { Avatar, Badge, Button, Card, CardHeader, Input } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
+import { QrScanner } from '@/components/QrScanner';
 import { MemberPicker, StatusBadge, duration, fmtClock, fmtDay } from '@/components/gym';
 
 export default function AttendancePage() {
@@ -16,6 +17,7 @@ export default function AttendancePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [day, setDay] = useState(today());
   const [q, setQ] = useState('');
+  const [scan, setScan] = useState(false);
 
   const member = data.members.find((m) => m.id === memberId);
   const problem = member ? accessProblem(member) : null;
@@ -64,7 +66,14 @@ export default function AttendancePage() {
 
   return (
     <div>
-      <PageHeader title="Attendance" description="Check members in and out at the front desk and review daily visit history." />
+      <PageHeader title="Attendance" description="Check members in and out at the front desk and review daily visit history."
+        actions={
+          <Button onClick={() => setScan(true)}>
+            <ScanLine className="h-4 w-4" /> Scan check-in code
+          </Button>
+        }
+      />
+      <QrScanner open={scan} onClose={() => setScan(false)} />
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader title="Front desk check-in" subtitle="Find a member by name, email or phone" />
@@ -114,7 +123,7 @@ export default function AttendancePage() {
             {!member && (
               <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-6 text-[13px] text-ink-muted">
                 <ScanLine className="h-5 w-5 text-flame" />
-                Pick a member above. Expired, inactive and archived memberships are blocked automatically, and a member can only have one active check-in.
+                Pick a member above, or scan the code on their phone. Expired, inactive and archived memberships are blocked automatically, and a member can only have one active check-in.
               </div>
             )}
           </div>

@@ -184,6 +184,15 @@ test('days that are left are kept', async () => {
   await be.pay((await call('checkout')).url.split('/').pop(), true);
   assert.equal(await expiry(), await plus(before, 1));
 });
+test('a renewal the desk wrote down as pending is settled by the online payment', async () => {
+  const call = await newMember('01', 5);
+  const add = (amount, status = 'pending') => be.admin.query(`insert into payments (owner_id,member_id,plan_id,amount,status,method,due_date,paid_date) values ($1,$2,'aaaaaaaa-0000-0000-0000-000000000001',$3,$4,'cash',current_date+5,case when $4='paid' then current_date end)`, [owner, member, amount, status]);
+  await add(50);
+  await add(20); // something else that is still open
+  await be.pay((await call('checkout')).url.split('/').pop(), true);
+  const rows = (await be.admin.query('select amount::float, status, method from payments where member_id=$1 order by amount', [member])).rows;
+  assert.deepEqual(rows, [{ amount: 20, status: 'pending', method: 'cash' }, { amount: 50, status: 'paid', method: 'online' }]);
+});
 test('Stripe repeats an event: counted once', async () => {
   await newMember();
   const o = { id: 'cs_repeat', mode: 'payment', payment_status: 'paid', amount_total: 5000, currency: 'usd', metadata: meta() };

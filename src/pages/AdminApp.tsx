@@ -15,9 +15,9 @@ import Payments from './Payments';
 import Classes from './Classes';
 import SettingsPage from './Settings';
 
-export default function AdminApp({ mode }: { mode: 'demo' | 'supabase' }) {
+export default function AdminApp({ mode, role, name }: { mode: 'demo' | 'supabase'; role: 'owner' | 'front_desk'; name: string | null }) {
   return (
-    <GymProvider mode={mode}>
+    <GymProvider mode={mode} role={role} name={name}>
       <Shell>
         <Body />
       </Shell>
@@ -26,7 +26,8 @@ export default function AdminApp({ mode }: { mode: 'demo' | 'supabase' }) {
 }
 
 function Body() {
-  const { loading, error, reload, isEmpty, data } = useGym();
+  const { loading, error, reload, isEmpty, data, role } = useGym();
+  const owner = role === 'owner';
   if (loading && data.members.length === 0) return <PageLoader />;
   if (error)
     return (
@@ -39,17 +40,17 @@ function Body() {
         </Button>
       </Card>
     );
-  if (isEmpty) return <EmptyGym />;
+  if (isEmpty && owner) return <EmptyGym />;
   return (
     <Routes>
       <Route index element={<Dashboard />} />
       <Route path="members" element={<Members />} />
       <Route path="members/:id" element={<MemberDetail />} />
-      <Route path="plans" element={<Plans />} />
+      {owner && <Route path="plans" element={<Plans />} />}
       <Route path="attendance" element={<AttendancePage />} />
       <Route path="payments" element={<Payments />} />
       <Route path="classes" element={<Classes />} />
-      <Route path="settings" element={<SettingsPage />} />
+      {owner && <Route path="settings" element={<SettingsPage />} />}
       <Route path="*" element={<Navigate to="/app" replace />} />
     </Routes>
   );

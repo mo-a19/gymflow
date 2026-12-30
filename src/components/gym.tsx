@@ -29,7 +29,7 @@ export function StatusBadge({ status }: { status: EffectiveStatus }) {
   );
 }
 export function PayBadge({ state }: { state: PayState }) {
-  const map = { paid: ['Paid', 'success'], pending: ['Pending', 'warning'], overdue: ['Overdue', 'danger'] } as const;
+  const map = { paid: ['Paid', 'success'], pending: ['Pending', 'warning'], overdue: ['Overdue', 'danger'], failed: ['Failed', 'danger'] } as const;
   return (
     <Badge tone={map[state][1]} dot>
       {map[state][0]}

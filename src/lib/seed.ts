@@ -3,7 +3,7 @@
  * Dates are generated relative to "today" so the dashboard always looks current.
  * Deterministic (seeded RNG) so every visitor sees the same demo gym.
  */
-import type { Activity, Attendance, Booking, GymClass, GymData, GymSettings, Member, Payment, Plan, Trainer } from './types';
+import type { Activity, Attendance, Booking, GymClass, GymData, GymSettings, Member, Payment, Plan, Staff, Trainer } from './types';
 import { addMonthsIso, today } from './logic';
 import { isoDay } from './utils';
 
@@ -25,6 +25,14 @@ function rng(seed: number) {
   };
 }
 
+export const browserTimezone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+};
+
 export const defaultSettings = (): GymSettings => ({
   gym_name: 'Iron Pulse Fitness',
   logo_url: null,
@@ -33,6 +41,7 @@ export const defaultSettings = (): GymSettings => ({
   address: '214 Harbor Street, Springfield',
   currency: 'USD',
   admin_name: 'Jordan Blake',
+  timezone: browserTimezone(),
   hours: {
     mon: { open: '06:00', close: '22:00', closed: false },
     tue: { open: '06:00', close: '22:00', closed: false },
@@ -194,5 +203,14 @@ export function generateDemoData(): GymData {
     { kind: 'class', message: 'Class “Weekend Warrior Circuit” scheduled', mins: 1500 },
   ].map((a) => ({ id: newId(), kind: a.kind as Activity['kind'], message: a.message, created_at: new Date(now - a.mins * 60000).toISOString() }));
 
-  return { settings: defaultSettings(), plans, members, trainers, classes, bookings, attendance, payments, activity };
+  // Logins that already exist in the demo gym
+  members.forEach((m, i) => {
+    if (i % 3 === 2) m.user_id = newId();
+  });
+  const staff: Staff[] = [
+    { id: newId(), user_id: newId(), email: 'casey@ironpulse.example', full_name: 'Casey Monroe', role: 'front_desk', trainer_id: null, active: true, created_at: created },
+    { id: newId(), user_id: newId(), email: trainers[2]!.email, full_name: trainers[2]!.name, role: 'trainer', trainer_id: trainers[2]!.id, active: true, created_at: created },
+  ];
+
+  return { settings: defaultSettings(), plans, members, trainers, classes, bookings, attendance, payments, activity, staff, invites: [], subscriptions: [] };
 }

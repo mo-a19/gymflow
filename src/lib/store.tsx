@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import type { Activity, Attendance, Booking, GymClass, GymData, GymSettings, Member, Payment, Plan, Trainer } from './types';
-import { DemoSource, SupabaseSource, supabase, supabaseConfigured, type DataSource } from './datasource';
-import { accessProblem, activeVisit, addMonthsIso, today } from './logic';
+import type { Activity, Attendance, Booking, GymClass, GymData, GymSettings, Member, Payment, Plan, Role, Staff, Trainer } from './types';
+import { DEMO_KEY, DemoSource, SupabaseSource, friendlyDbError, supabase, supabaseConfigured, type DataSource, type InviteInput } from './datasource';
+import { accessProblem, activeVisit, today } from './logic';
 import { generateDemoData, newId } from './seed';
 import { isEmail, round2 } from './utils';
 
@@ -12,16 +12,27 @@ interface SessionState {
   ready: boolean;
   mode: Mode | null;
   email: string | null;
-  startDemo: () => void;
+  /** In the demo you can look at the gym as each kind of login. */
+  demoRole: Role;
+  setDemoRole: (r: Role) => void;
+  startDemo: (as?: Role) => void;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<'signed-in' | 'confirm-email'>;
+  signUp: (email: string, password: string, returnTo?: string) => Promise<'signed-in' | 'confirm-email'>;
+  forgotPassword: (email: string) => Promise<void>;
+  setPassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 const SessionCtx = createContext<SessionState | null>(null);
 const MODE_KEY = 'gymflow:mode';
+const ROLE_KEY = 'gymflow:demo:role';
+const ROLES: Role[] = ['owner', 'front_desk', 'trainer', 'member'];
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [demo, setDemo] = useState(() => localStorage.getItem(MODE_KEY) === 'demo');
+  const [demoRole, setRole] = useState<Role>(() => {
+    const r = localStorage.getItem(ROLE_KEY) as Role;
+    return ROLES.includes(r) ? r : 'owner';
+  });
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!supabaseConfigured);
 
@@ -37,12 +48,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const setDemoRole = (r: Role) => {
+    localStorage.setItem(ROLE_KEY, r);
+    setRole(r);
+  };
   const value: SessionState = {
     ready,
+    demoRole,
+    setDemoRole,
     mode: demo ? 'demo' : session ? 'supabase' : null,
     email: demo ? 'demo@gymflow.app' : (session?.user.email ?? null),
-    startDemo: () => {
+    startDemo: (as = 'owner') => {
       localStorage.setItem(MODE_KEY, 'demo');
+      setDemoRole(as);
       setDemo(true);
     },
     async signIn(email, password) {
@@ -52,13 +70,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(MODE_KEY);
       setDemo(false);
     },
-    async signUp(email, password) {
+    async signUp(email, password, returnTo = '/app') {
       if (!supabase) throw new Error('Supabase is not configured for this deployment. Use the demo instead.');
-      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
-      if (error) throw new Error(error.message);
+      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin + returnTo } });
+      if (error) throw new Error(error.message === 'User already registered' ? 'This email already has a login. Sign in instead.' : error.message);
       localStorage.removeItem(MODE_KEY);
       setDemo(false);
       return data.session ? 'signed-in' : 'confirm-email';
+    },
+    async forgotPassword(email) {
+      if (!supabase) throw new Error('Supabase is not configured for this deployment.');
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
+      if (error) throw new Error(error.message);
+    },
+    async setPassword(password) {
+      if (!supabase) throw new Error('Supabase is not configured for this deployment.');
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw new Error(error.message);
     },
     async signOut() {
       localStorage.removeItem(MODE_KEY);
@@ -90,7 +118,7 @@ export interface PaymentInput {
   plan_id: string | null;
   amount: number;
   status: 'paid' | 'pending';
-  method: Payment['method'];
+  method: Exclude<Payment['method'], 'online'>;
   due_date: string;
   paid_date: string | null;
   reference: string;
@@ -103,6 +131,9 @@ export type TrainerInput = Omit<Trainer, 'id' | 'created_at'>;
 
 interface GymState {
   mode: Mode;
+  /** Owners can do everything. The front desk cannot change plans, classes, settings or staff, or delete payments. */
+  role: 'owner' | 'front_desk';
+  userName: string;
   loading: boolean;
   error: string | null;
   data: GymData;
@@ -122,6 +153,7 @@ interface GymState {
   // attendance
   checkIn: (memberId: string) => Promise<Attendance>;
   checkOut: (attendanceId: string) => Promise<Attendance>;
+  checkInWithCode: (code: string) => Promise<string>;
   // payments
   recordPayment: (p: PaymentInput) => Promise<Payment>;
   markPaid: (id: string, method: Payment['method'], renew: boolean) => Promise<void>;
@@ -135,18 +167,24 @@ interface GymState {
   addTrainer: (t: TrainerInput) => Promise<Trainer>;
   updateTrainer: (id: string, t: Partial<TrainerInput>) => Promise<Trainer>;
   deleteTrainer: (id: string) => Promise<void>;
+  // logins
+  invite: (i: InviteInput) => Promise<string>;
+  cancelInvite: (id: string) => Promise<void>;
+  setStaffActive: (s: Staff, active: boolean) => Promise<void>;
+  unlinkMember: (memberId: string) => Promise<void>;
+  stopRenewal: (memberId: string) => Promise<void>;
   // settings
   saveSettings: (s: GymSettings) => Promise<void>;
 }
 
 const GymCtx = createContext<GymState | null>(null);
-const EMPTY: GymData = { settings: generateDemoData().settings, plans: [], members: [], trainers: [], classes: [], bookings: [], attendance: [], payments: [], activity: [] };
+const EMPTY: GymData = { settings: generateDemoData().settings, plans: [], members: [], trainers: [], classes: [], bookings: [], attendance: [], payments: [], activity: [], staff: [], invites: [], subscriptions: [] };
 
 const fail = (msg: string): never => {
   throw new Error(msg);
 };
 
-export function GymProvider({ mode, children }: { mode: Mode; children: ReactNode }) {
+export function GymProvider({ mode, role = 'owner', name, children }: { mode: Mode; role?: 'owner' | 'front_desk'; name?: string | null; children: ReactNode }) {
   const source = useMemo<DataSource>(() => (mode === 'demo' ? new DemoSource() : new SupabaseSource(supabase!)), [mode]);
   const [data, setData] = useState<GymData>(EMPTY);
   const [loading, setLoading] = useState(true);
@@ -154,11 +192,15 @@ export function GymProvider({ mode, children }: { mode: Mode; children: ReactNod
   const dataRef = useRef(data);
   dataRef.current = data;
 
+  const changes = useRef(0);
+  const lastLoad = useRef(0);
+
   const reload = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       setData(await source.loadAll());
+      lastLoad.current = Date.now();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -169,8 +211,40 @@ export function GymProvider({ mode, children }: { mode: Mode; children: ReactNod
     reload();
   }, [reload]);
 
+  /** Fetch again without a loading screen. Skipped when something was saved in the meantime. */
+  const refresh = useCallback(async () => {
+    const before = changes.current;
+    lastLoad.current = Date.now();
+    try {
+      const fresh = await source.loadAll();
+      if (before === changes.current) setData(fresh);
+    } catch {
+      /* keep what is on the screen; the next action will show a real error */
+    }
+  }, [source]);
+  // Members book classes and pay from their own phones, so look again when this window comes back.
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastLoad.current > 20_000) refresh();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (mode === 'demo' && e.key === DEMO_KEY && e.newValue) refresh();
+    };
+    window.addEventListener('focus', onShow);
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('focus', onShow);
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [refresh, mode]);
+
   const now = () => new Date().toISOString();
-  const patch = <K extends keyof GymData>(key: K, fn: (rows: GymData[K]) => GymData[K]) => setData((d) => ({ ...d, [key]: fn(d[key]) }));
+  const patch = <K extends keyof GymData>(key: K, fn: (rows: GymData[K]) => GymData[K]) => {
+    changes.current++;
+    setData((d) => ({ ...d, [key]: fn(d[key]) }));
+  };
   const replace = <T extends { id: string }>(rows: T[], row: T) => rows.map((r) => (r.id === row.id ? row : r));
 
   const log = async (kind: Activity['kind'], message: string) => {
@@ -196,6 +270,8 @@ export function GymProvider({ mode, children }: { mode: Mode; children: ReactNod
 
   const api: GymState = {
     mode,
+    role,
+    userName: role === 'owner' ? data.settings.admin_name : (name ?? data.staff.find((s) => s.role === 'front_desk')?.full_name ?? 'Front desk'),
     loading,
     error,
     data,
@@ -204,9 +280,10 @@ export function GymProvider({ mode, children }: { mode: Mode; children: ReactNod
 
     async loadSampleData() {
       const demo = generateDemoData();
+      demo.members = demo.members.map(({ user_id: _login, ...m }) => m); // logins are made with invites only
       const order = ['plans', 'trainers', 'members', 'classes', 'bookings', 'payments', 'attendance', 'activity'] as const;
       for (const t of order) await source.insertMany(t, demo[t] as never);
-      await source.saveSettings({ ...demo.settings, gym_name: d().settings.gym_name || demo.settings.gym_name });
+      await source.saveSettings({ ...demo.settings, gym_name: d().settings.gym_name || demo.settings.gym_name, admin_name: d().settings.admin_name || demo.settings.admin_name, timezone: d().settings.timezone });
       await reload();
     },
     async resetDemo() {
@@ -227,7 +304,11 @@ export function GymProvider({ mode, children }: { mode: Mode; children: ReactNod
       const cur = d().members.find((x) => x.id === id) ?? fail('Member not found.');
       const next = { ...cur, ...m };
       validateMember(next, id);
-      const saved = await source.update('members', id, { ...m, ...(m.email ? { email: m.email.trim().toLowerCase() } : {}) });
+      // Send only what was changed, so an old form cannot undo a payment that came in meanwhile.
+      const wanted = { ...m, ...(m.email ? { email: m.email.trim().toLowerCase() } : {}) };
+      const diff = Object.fromEntries(Object.entries(wanted).filter(([k, v]) => v !== cur[k as keyof Member])) as Partial<Member>;
+      if (Object.keys(diff).length === 0) return cur;
+      const saved = await source.update('members', id, diff);
       patch('members', (rows) => replace(rows, saved));
       await log('member', `${saved.full_name}'s profile updated`);
       return saved;
@@ -292,7 +373,13 @@ export function GymProvider({ mode, children }: { mode: Mode; children: ReactNod
       return saved;
     },
 
-    /* ---------------- payments (manual records only; no gateway) */
+    async checkInWithCode(code) {
+      const { full_name } = await source.checkInWithCode(code);
+      await refresh();
+      return full_name;
+    },
+
+    /* ---------------- payments (recorded by hand; online ones are written by the Stripe webhook only) */
     async recordPayment(p) {
       if (!d().members.some((m) => m.id === p.member_id)) fail('Select a member.');
       if (!(p.amount > 0)) fail('Amount must be greater than zero.');
@@ -388,6 +475,29 @@ export function GymProvider({ mode, children }: { mode: Mode; children: ReactNod
       patch('trainers', (rows) => rows.filter((r) => r.id !== id));
     },
 
+    /* ---------------- logins */
+    async invite(i) {
+      const link = await source.invite(i);
+      await refresh();
+      return link;
+    },
+    async cancelInvite(id) {
+      await source.cancelInvite(id);
+      await refresh();
+    },
+    async setStaffActive(s, active) {
+      await source.updateStaff(s.id, { active });
+      await refresh();
+    },
+    async unlinkMember(memberId) {
+      await source.unlinkMember(memberId);
+      patch('members', (rows) => rows.map((m) => (m.id === memberId ? { ...m, user_id: null } : m)));
+    },
+    async stopRenewal(memberId) {
+      await source.stopRenewal(memberId);
+      patch('subscriptions', (rows) => rows.map((x) => (x.member_id === memberId ? { ...x, cancel_at_period_end: true } : x)));
+    },
+
     /* ---------------- settings */
     async saveSettings(s) {
       if (!s.gym_name.trim()) fail('Gym name is required.');
@@ -401,13 +511,9 @@ export function GymProvider({ mode, children }: { mode: Mode; children: ReactNod
 
   /** Extend membership by the plan's duration from the later of today or the current expiry. */
   async function renewMembership(memberId: string, planId: string | null) {
-    const m = d().members.find((x) => x.id === memberId);
-    const plan = d().plans.find((p) => p.id === (planId ?? m?.plan_id));
-    if (!m || !plan) return;
-    const base = m.expiry_date >= today() ? m.expiry_date : today();
-    const saved = await source.update('members', memberId, { expiry_date: addMonthsIso(base, plan.duration_months), plan_id: plan.id, status: m.status === 'archived' ? 'archived' : 'active' });
+    const saved = await source.renew(memberId, planId);
     patch('members', (rows) => replace(rows, saved));
-    await log('member', `${m.full_name}'s membership renewed until ${saved.expiry_date}`);
+    await log('member', `${saved.full_name}'s membership renewed until ${saved.expiry_date}`);
   }
 
   function validateClass(c: ClassInput) {
@@ -424,4 +530,18 @@ export function useGym() {
   const c = useContext(GymCtx);
   if (!c) throw new Error('useGym outside GymProvider');
   return c;
+}
+
+/* ================================================================== which login is this? */
+export type Access = { role: Role | 'none' | 'disabled'; name: string | null };
+/** Asks the database what this login may see. The answer only picks the screen; the database guards the data. */
+export async function loadAccess(): Promise<Access> {
+  const { data, error } = await supabase!.rpc('my_context');
+  if (error) throw friendlyDbError(error);
+  return { role: data.role, name: data.name ?? null };
+}
+export async function dbCall<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase!.rpc(fn, args);
+  if (error) throw friendlyDbError(error);
+  return data as T;
 }

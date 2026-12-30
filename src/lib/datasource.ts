@@ -1,11 +1,13 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { GymData, GymSettings, RowOf, TableName } from './types';
-import { generateDemoData, emptySettings } from './seed';
+import type { GymData, GymSettings, Invite, Member, RowOf, Staff, TableName } from './types';
+import { generateDemoData, emptySettings, newId } from './seed';
+import { accessProblem, activeVisit, addMonthsIso, today } from './logic';
+import { callBilling, takeDemoCode } from './portal';
 
 /**
  * Two interchangeable back ends behind one small interface:
  *  - DemoSource: fictional data kept in this browser's localStorage (no setup needed)
- *  - SupabaseSource: the admin's real data in Supabase Postgres, protected by RLS
+ *  - SupabaseSource: the gym's real data in Supabase Postgres, protected by RLS
  * Business rules live in the store (and are also enforced by database triggers/constraints).
  */
 export interface DataSource {
@@ -16,24 +18,47 @@ export interface DataSource {
   update<T extends TableName>(table: T, id: string, patch: Partial<RowOf<T>>): Promise<RowOf<T>>;
   remove(table: TableName, id: string): Promise<void>;
   saveSettings(s: GymSettings): Promise<GymSettings>;
+  /** Extends a membership by the length of a plan, counted from the later of today and the current expiry date. */
+  renew(memberId: string, planId: string | null): Promise<Member>;
+  /** Uses up a QR code and checks the member in. */
+  checkInWithCode(code: string): Promise<{ full_name: string }>;
+  /** Returns the link to send to the person. */
+  invite(i: InviteInput): Promise<string>;
+  cancelInvite(id: string): Promise<void>;
+  updateStaff(id: string, patch: Partial<Pick<Staff, 'active' | 'full_name'>>): Promise<void>;
+  unlinkMember(memberId: string): Promise<void>;
+  stopRenewal(memberId: string): Promise<void>;
 }
+export interface InviteInput {
+  kind: Invite['kind'];
+  member_id?: string;
+  trainer_id?: string;
+  email?: string;
+  full_name?: string;
+}
+const inviteLink = (token: string) => `${window.location.origin}/join/${token}`;
 
 /* ------------------------------------------------------------------ demo (localStorage) */
-const DEMO_KEY = 'gymflow:demo:v1';
+export const DEMO_KEY = 'gymflow:demo:v2';
 
 export class DemoSource implements DataSource {
   mode = 'demo' as const;
   private data: GymData;
   constructor() {
-    let d: GymData | null = null;
+    const saved = DemoSource.read();
+    this.data = saved ?? generateDemoData();
+    if (!saved) this.persist();
+  }
+  private static read(): GymData | null {
     try {
-      const raw = localStorage.getItem(DEMO_KEY);
-      if (raw) d = JSON.parse(raw);
+      return JSON.parse(localStorage.getItem(DEMO_KEY) ?? 'null');
     } catch {
-      d = null;
+      return null;
     }
-    this.data = d ?? generateDemoData();
-    this.persist();
+  }
+  /** Another tab (or another demo login) may have changed something since we last looked. */
+  private fresh() {
+    this.data = DemoSource.read() ?? this.data;
   }
   private persist() {
     try {
@@ -46,18 +71,22 @@ export class DemoSource implements DataSource {
     localStorage.removeItem(DEMO_KEY);
   }
   async loadAll() {
+    this.fresh();
     return structuredClone(this.data);
   }
   async insert<T extends TableName>(table: T, row: RowOf<T>) {
+    this.fresh();
     (this.data[table] as RowOf<T>[]).unshift(row);
     this.persist();
     return row;
   }
   async insertMany<T extends TableName>(table: T, rows: RowOf<T>[]) {
+    this.fresh();
     (this.data[table] as RowOf<T>[]).unshift(...rows);
     this.persist();
   }
   async update<T extends TableName>(table: T, id: string, patch: Partial<RowOf<T>>) {
+    this.fresh();
     const list = this.data[table] as RowOf<T>[];
     const i = list.findIndex((r) => r.id === id);
     if (i < 0) throw new Error('Record not found.');
@@ -66,6 +95,7 @@ export class DemoSource implements DataSource {
     return list[i]!;
   }
   async remove(table: TableName, id: string) {
+    this.fresh();
     (this.data[table] as { id: string }[]) = (this.data[table] as { id: string }[]).filter((r) => r.id !== id);
     if (table === 'classes') this.data.bookings = this.data.bookings.filter((b) => b.class_id !== id);
     if (table === 'members') {
@@ -74,9 +104,59 @@ export class DemoSource implements DataSource {
     this.persist();
   }
   async saveSettings(s: GymSettings) {
+    this.fresh();
     this.data.settings = s;
     this.persist();
     return s;
+  }
+  async renew(memberId: string, planId: string | null) {
+    this.fresh();
+    const m = this.data.members.find((x) => x.id === memberId);
+    const plan = this.data.plans.find((p) => p.id === (planId ?? m?.plan_id));
+    if (!m) throw new Error('Member not found.');
+    if (!plan) throw new Error('Plan not found.');
+    const base = m.expiry_date >= today() ? m.expiry_date : today();
+    return this.update('members', memberId, { expiry_date: addMonthsIso(base, plan.duration_months), plan_id: plan.id, status: m.status === 'archived' ? 'archived' : 'active' });
+  }
+  async checkInWithCode(code: string) {
+    this.fresh();
+    const id = takeDemoCode(code); // works once, so read it once
+    const m = this.data.members.find((x) => x.id === id);
+    const problem = accessProblem(m);
+    if (!m || problem) throw new Error(problem ?? 'Member not found.');
+    if (activeVisit(this.data.attendance, m.id)) throw new Error(`${m.full_name} is already checked in`);
+    const now = new Date().toISOString();
+    await this.insert('attendance', { id: newId(), member_id: m.id, check_in: now, check_out: null });
+    await this.insert('activity', { id: newId(), kind: 'checkin', message: `${m.full_name} checked in with a QR code`, created_at: now });
+    return { full_name: m.full_name };
+  }
+  async invite(i: InviteInput) {
+    this.fresh();
+    const target = i.kind === 'member' ? this.data.members.find((m) => m.id === i.member_id) : i.kind === 'trainer' ? this.data.trainers.find((t) => t.id === i.trainer_id) : null;
+    const email = (i.email || target?.email || '').trim().toLowerCase();
+    if (!email) throw new Error('Enter a valid email address');
+    if (i.kind !== 'member' && this.data.staff.some((s) => s.email === email && s.active)) throw new Error('This person already has a staff login');
+    const full_name = i.full_name || (target && ('full_name' in target ? target.full_name : target.name)) || email;
+    this.data.invites = this.data.invites.filter((x) => x.accepted_at || x.email !== email || x.kind !== i.kind);
+    this.data.invites.unshift({ id: newId(), kind: i.kind, member_id: i.member_id ?? null, trainer_id: i.trainer_id ?? null, full_name, email, expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), accepted_at: null, created_at: new Date().toISOString() });
+    this.persist();
+    return inviteLink('demo-' + newId().slice(0, 8));
+  }
+  async cancelInvite(id: string) {
+    this.fresh();
+    this.data.invites = this.data.invites.filter((x) => x.id !== id);
+    this.persist();
+  }
+  async updateStaff(id: string, patch: Partial<Pick<Staff, 'active' | 'full_name'>>) {
+    this.fresh();
+    this.data.staff = this.data.staff.map((s) => (s.id === id ? { ...s, ...patch } : s));
+    this.persist();
+  }
+  async unlinkMember(memberId: string) {
+    await this.update('members', memberId, { user_id: null });
+  }
+  async stopRenewal() {
+    throw new Error('Online payment is off in the demo.');
   }
 }
 
@@ -93,10 +173,11 @@ export function friendlyDbError(e: { message?: string; code?: string } | null): 
     if (/attendance_one_active/.test(msg)) return new Error('This member is already checked in.');
     if (/members_email_unique/.test(msg)) return new Error('A member with this email already exists.');
     if (/bookings_unique|already booked/.test(msg)) return new Error('This member is already booked for this class.');
+    if (/already/.test(msg)) return new Error(msg);
     return new Error('This record already exists.');
   }
   if (e?.code === '23514') return new Error('Some values are invalid. Please check the form.');
-  if (e?.code === '42501' || /row-level security/i.test(msg)) return new Error('You do not have permission to change this record.');
+  if (/row-level security|permission denied/i.test(msg)) return new Error('You do not have permission to change this record.');
   if (/Failed to fetch|NetworkError/i.test(msg)) return new Error('Could not reach the server. Check your connection and try again.');
   return new Error(msg);
 }
@@ -106,24 +187,64 @@ export class SupabaseSource implements DataSource {
   constructor(private sb: SupabaseClient) {}
 
   async loadAll(): Promise<GymData> {
-    const tables: TableName[] = ['plans', 'members', 'trainers', 'classes', 'bookings', 'attendance', 'payments', 'activity'];
-    const [settingsRes, ...res] = await Promise.all([
-      this.sb.from('gym_settings').select('*').maybeSingle(),
-      ...tables.map((t) => {
-        const q = this.sb.from(t).select('*');
-        if (t === 'activity') return q.order('created_at', { ascending: false }).limit(100);
-        if (t === 'attendance') return q.order('check_in', { ascending: false }).limit(5000);
-        return q.order('created_at', { ascending: false });
-      }),
-    ]);
-    if (settingsRes.error) throw friendlyDbError(settingsRes.error);
-    const data = { settings: settingsRes.data ? normaliseSettings(settingsRes.data) : emptySettings() } as GymData;
-    res.forEach((r, i) => {
-      if (r.error) throw friendlyDbError(r.error);
-      (data as unknown as Record<string, unknown>)[tables[i]!] = (r.data ?? []).map(fromDb);
-    });
-    if (!settingsRes.data) await this.saveSettings(data.settings);
+    const lists: [keyof GymData, string, string, number][] = [
+      ['plans', '*', 'created_at', Infinity],
+      ['members', '*', 'created_at', Infinity],
+      ['trainers', '*', 'created_at', Infinity],
+      ['classes', '*', 'created_at', Infinity],
+      ['bookings', '*', 'created_at', Infinity],
+      ['attendance', '*', 'check_in', 5000],
+      ['payments', '*', 'created_at', Infinity],
+      ['activity', '*', 'created_at', 100],
+      ['staff', '*', 'created_at', Infinity],
+      ['invites', 'id,kind,member_id,trainer_id,full_name,email,expires_at,accepted_at,created_at', 'created_at', 200],
+      ['subscriptions', 'member_id,plan_id,status,current_period_end,cancel_at_period_end', 'member_id', Infinity],
+    ];
+    const [settings, ...rows] = await Promise.all([this.sb.from('gym_settings').select('*').maybeSingle(), ...lists.map(([t, cols, by, max]) => this.all(t === 'subscriptions' ? 'member_subscriptions' : t, cols, by, max))]);
+    if (settings.error) throw friendlyDbError(settings.error);
+    const data = { settings: settings.data ? normaliseSettings(settings.data) : emptySettings() } as GymData;
+    rows.forEach((r, i) => ((data as unknown as Record<string, unknown>)[lists[i]![0]] = r.map(fromDb)));
     return data;
+  }
+  /** The API sends at most 1000 rows at a time, so ask until everything is here. */
+  private async all(table: string, cols: string, by: string, max: number) {
+    const out: Record<string, unknown>[] = [];
+    const size = Math.min(1000, max);
+    for (;;) {
+      let q = this.sb.from(table).select(cols).order(by, { ascending: false });
+      if (table !== 'member_subscriptions') q = q.order('id');
+      const { data, error } = await q.range(out.length, out.length + size - 1);
+      if (error) throw friendlyDbError(error);
+      out.push(...(data as unknown as Record<string, unknown>[]));
+      if (data.length < size || out.length >= max) return out;
+    }
+  }
+  private async rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+    const { data, error } = await this.sb.rpc(fn, args);
+    if (error) throw friendlyDbError(error);
+    return data as T;
+  }
+  async renew(memberId: string, planId: string | null) {
+    return fromDb<Member>(await this.rpc('renew_membership', { p_member_id: memberId, p_plan_id: planId }));
+  }
+  checkInWithCode(code: string) {
+    return this.rpc<{ full_name: string }>('checkin_with_code', { p_code: code.replace(/^gymflow:/i, '') });
+  }
+  async invite(i: InviteInput) {
+    return inviteLink(await this.rpc<string>('create_invite', { p_kind: i.kind, p_member_id: i.member_id ?? null, p_trainer_id: i.trainer_id ?? null, p_email: i.email ?? null, p_name: i.full_name ?? null }));
+  }
+  async cancelInvite(id: string) {
+    await this.rpc('cancel_invite', { p_id: id });
+  }
+  async updateStaff(id: string, patch: Partial<Pick<Staff, 'active' | 'full_name'>>) {
+    const { error } = await this.sb.from('staff').update(patch).eq('id', id);
+    if (error) throw friendlyDbError(error);
+  }
+  async unlinkMember(memberId: string) {
+    await this.rpc('unlink_member', { p_member_id: memberId });
+  }
+  async stopRenewal(memberId: string) {
+    await callBilling(this.sb, 'cancel', memberId);
   }
   async insert<T extends TableName>(table: T, row: RowOf<T>) {
     const { data, error } = await this.sb.from(table).insert(row).select().single();

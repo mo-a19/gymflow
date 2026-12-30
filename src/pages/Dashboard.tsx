@@ -22,7 +22,8 @@ const ACT_ICON: Record<Activity['kind'], typeof Users> = {
 };
 
 export default function Dashboard() {
-  const { data, mode } = useGym();
+  const { data, mode, role, userName } = useGym();
+  const owner = role === 'owner';
   const money = useMoney();
   const s = useMemo(() => dashboardStats(data), [data]);
   const months = useMemo(() => lastMonths(6), []);
@@ -45,7 +46,7 @@ export default function Dashboard() {
     <div>
       <PageHeader
         eyebrow={<span className="text-[12px] font-semibold uppercase tracking-[0.12em] text-flame">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</span>}
-        title={`${greet}${data.settings.admin_name ? `, ${data.settings.admin_name.split(' ')[0]}` : ''}`}
+        title={`${greet}${userName && userName !== 'Front desk' ? `, ${userName.split(' ')[0]}` : ''}`}
         description={`Here’s what’s happening at ${data.settings.gym_name} today.`}
         actions={
           <>
@@ -66,7 +67,11 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Total members" value={s.totalMembers} icon={<Users />} hint={`${s.expired} expired · archived excluded`} />
         <StatCard label="Active memberships" value={s.activeMemberships} icon={<UserCheck />} hint={`${s.expiring.length} expiring within 7 days`} />
-        <StatCard label="Revenue this month" value={money(s.monthlyRevenue, { compact: s.monthlyRevenue >= 100000 })} icon={<DollarSign />} delta={s.revenueDelta} hint={s.revenueDelta == null ? 'Completed payments only' : 'vs last month · completed payments'} />
+        {owner ? (
+          <StatCard label="Revenue this month" value={money(s.monthlyRevenue, { compact: s.monthlyRevenue >= 100000 })} icon={<DollarSign />} delta={s.revenueDelta} hint={s.revenueDelta == null ? 'Completed payments only' : 'vs last month · completed payments'} />
+        ) : (
+          <StatCard label="Open payments" value={money(s.pendingAmount)} icon={<DollarSign />} hint={`${s.overdueCount} overdue`} />
+        )}
         <StatCard label="Today’s check-ins" value={s.todayCheckins} icon={<ScanLine />} hint={`${s.inGymNow} currently in the gym`} />
       </div>
 
@@ -81,6 +86,7 @@ export default function Dashboard() {
       )}
 
       <div className="mt-4 grid gap-4 xl:grid-cols-5">
+        {owner && (
         <Card className="xl:col-span-3">
           <CardHeader title="Revenue" subtitle="Completed payments, last 6 months" action={<Badge tone="neutral">{money(revenue.reduce((a, r) => a + r.revenue, 0))} total</Badge>} />
           <div className="h-[260px] px-2 pb-4 pt-2" data-testid="revenue-chart">
@@ -95,7 +101,8 @@ export default function Dashboard() {
             </ResponsiveContainer>
           </div>
         </Card>
-        <Card className="xl:col-span-2">
+        )}
+        <Card className={owner ? 'xl:col-span-2' : 'xl:col-span-5'}>
           <CardHeader title="Attendance" subtitle="Check-ins, last 14 days" action={<Badge tone="neutral">{totalVisits14} visits</Badge>} />
           <div className="h-[260px] px-2 pb-4 pt-2" data-testid="attendance-chart">
             <ResponsiveContainer width="100%" height="100%">
