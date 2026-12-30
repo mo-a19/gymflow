@@ -51,7 +51,7 @@ The website is only files, so any Hostinger web hosting plan works. No Node serv
 3. In Hostinger open **File Manager** and go to `public_html`. If there is already a website in it, make a copy first.
 4. Upload everything that is **inside** `dist` (not the folder itself). Make sure the file **`.htaccess`** is there too. It starts with a dot, so your computer may hide it. Without it, a page such as `/app/members` gives "not found" when you refresh.
 5. Turn on the free **SSL** certificate for the domain. The camera for QR check-in works only on `https`.
-6. Test it: open the website, press **Login > Create an account**, confirm the email, and give your gym a name. That login is now the **owner**.
+6. Test it: open the website, press **Login > Create an account**, confirm the email, and give your gym a name and a logo. That login is now the **owner**.
 
 To change the website later: build again and upload the new files.
 

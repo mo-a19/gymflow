@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Building2, Clock, ImagePlus, Pencil, Plus, Save, Trash2, User, Users, Dumbbell } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Building2, Clock, Pencil, Plus, Save, Trash2, User, Users, Dumbbell } from 'lucide-react';
 import { useGym, useSession, type TrainerInput } from '@/lib/store';
 import { WEEKDAYS, type GymSettings, type Trainer } from '@/lib/types';
 import { isEmail } from '@/lib/utils';
@@ -7,7 +7,7 @@ import { PageHeader, Tabs } from '@/components/ui/data';
 import { Avatar, Badge, Button, Card, Field, Input, Select, Switch } from '@/components/ui/primitives';
 import { Modal, useConfirm } from '@/components/ui/overlay';
 import { useToast } from '@/components/ui/toast';
-import { GymLogo } from '@/components/Shell';
+import { LogoPicker } from '@/components/LogoPicker';
 import { Team } from '@/components/Team';
 
 type Tab = 'general' | 'hours' | 'profile' | 'trainers' | 'team';
@@ -21,7 +21,6 @@ export default function SettingsPage() {
   const [form, setForm] = useState<GymSettings>(data.settings);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setForm(data.settings);
@@ -30,15 +29,6 @@ export default function SettingsPage() {
   const set = <K extends keyof GymSettings>(k: K, v: GymSettings[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
     setErrors((e) => ({ ...e, [k]: '' }));
-  };
-
-  const onLogo = (file: File | undefined) => {
-    if (!file) return;
-    if (!/^image\/(png|jpe?g|svg\+xml|webp)$/.test(file.type)) return toast.error('Logo must be a PNG, JPG, SVG or WebP image.');
-    if (file.size > 300 * 1024) return toast.error('Logo must be smaller than 300 KB.');
-    const reader = new FileReader();
-    reader.onload = () => set('logo_url', String(reader.result));
-    reader.readAsDataURL(file);
   };
 
   const save = async () => {
@@ -100,33 +90,8 @@ export default function SettingsPage() {
 
         {tab === 'general' && (
           <div className="grid gap-5 p-5 sm:grid-cols-2">
-            <div className="flex items-center gap-4 sm:col-span-2">
-              <GymLogo size={64} src={form.logo_url} />
-              <div>
-                <div className="text-[13.5px] font-medium">Gym logo</div>
-                <p className="text-[12px] text-ink-muted">PNG, JPG, SVG or WebP, up to 300 KB. Shown in the sidebar.</p>
-                <div className="mt-2 flex gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => fileRef.current?.click()}>
-                    <ImagePlus className="h-3.5 w-3.5" /> Upload logo
-                  </Button>
-                  {form.logo_url && (
-                    <Button size="sm" variant="ghost" onClick={() => set('logo_url', null)}>
-                      Remove
-                    </Button>
-                  )}
-                </div>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                  className="hidden"
-                  data-testid="logo-input"
-                  onChange={(e) => {
-                    onLogo(e.target.files?.[0]);
-                    e.target.value = '';
-                  }}
-                />
-              </div>
+            <div className="sm:col-span-2">
+              <LogoPicker value={form.logo_url} onChange={(v) => set('logo_url', v)} onError={toast.error} hint="PNG, JPG, SVG or WebP. Your team and members see it too." />
             </div>
             <Field label="Gym name" htmlFor="s-name" required error={errors.gym_name}>
               <Input id="s-name" value={form.gym_name} invalid={!!errors.gym_name} onChange={(e) => set('gym_name', e.target.value)} />

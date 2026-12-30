@@ -283,7 +283,7 @@ export function GymProvider({ mode, role = 'owner', name, children }: { mode: Mo
       demo.members = demo.members.map(({ user_id: _login, ...m }) => m); // logins are made with invites only
       const order = ['plans', 'trainers', 'members', 'classes', 'bookings', 'payments', 'attendance', 'activity'] as const;
       for (const t of order) await source.insertMany(t, demo[t] as never);
-      await source.saveSettings({ ...demo.settings, gym_name: d().settings.gym_name || demo.settings.gym_name, admin_name: d().settings.admin_name || demo.settings.admin_name, timezone: d().settings.timezone });
+      await source.saveSettings({ ...demo.settings, gym_name: d().settings.gym_name || demo.settings.gym_name, admin_name: d().settings.admin_name || demo.settings.admin_name, logo_url: d().settings.logo_url, timezone: d().settings.timezone });
       await reload();
     },
     async resetDemo() {
@@ -544,4 +544,16 @@ export async function dbCall<T>(fn: string, args?: Record<string, unknown>): Pro
   const { data, error } = await supabase!.rpc(fn, args);
   if (error) throw friendlyDbError(error);
   return data as T;
+}
+/** Makes the gym first, then stores the logo. A logo problem must not lose the new gym. */
+export async function createGym(name: string, adminName: string, timezone: string, logo: string | null): Promise<{ logoSaved: boolean }> {
+  await dbCall('create_gym', { p_name: name, p_admin_name: adminName, p_timezone: timezone });
+  if (!logo) return { logoSaved: true };
+  try {
+    const { data: auth } = await supabase!.auth.getSession();
+    const { data, error } = await supabase!.from('gym_settings').update({ logo_url: logo }).eq('owner_id', auth.session!.user.id).select('owner_id');
+    return { logoSaved: !error && data.length === 1 };
+  } catch {
+    return { logoSaved: false };
+  }
 }

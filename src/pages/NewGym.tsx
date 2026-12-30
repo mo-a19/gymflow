@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { AuthCard, FormError } from '@/components/AuthCard';
+import { LogoPicker } from '@/components/LogoPicker';
 import { Button, Field, Input } from '@/components/ui/primitives';
+import { useToast } from '@/components/ui/toast';
 import { browserTimezone } from '@/lib/seed';
-import { dbCall, useSession } from '@/lib/store';
+import { createGym, useSession } from '@/lib/store';
 
 /** First screen for a login that does not belong to any gym yet. */
 export default function NewGym({ onDone }: { onDone: () => void }) {
   const { signOut, email } = useSession();
   const [gym, setGym] = useState('');
   const [name, setName] = useState('');
+  const [logo, setLogo] = useState<string | null>(null);
+  const toast = useToast();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   return (
@@ -18,11 +22,12 @@ export default function NewGym({ onDone }: { onDone: () => void }) {
         className="mt-5 space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!gym.trim() || !name.trim()) return setError('Fill in both fields.');
+          if (!gym.trim() || !name.trim()) return setError('Fill in the gym name and your name.');
           setBusy(true);
           setError('');
           try {
-            await dbCall('create_gym', { p_name: gym, p_admin_name: name, p_timezone: browserTimezone() });
+            const { logoSaved } = await createGym(gym, name, browserTimezone(), logo);
+            if (!logoSaved) toast.error('Your gym is ready, but the logo was not saved. Add it again in Settings.');
             onDone();
           } catch (err) {
             setError((err as Error).message);
@@ -36,6 +41,7 @@ export default function NewGym({ onDone }: { onDone: () => void }) {
         <Field label="Your name" htmlFor="n-name" required>
           <Input id="n-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
+        <LogoPicker value={logo} onChange={(v) => { setLogo(v); setError(''); }} onError={setError} label="Gym logo (optional)" hint="PNG, JPG, SVG or WebP. You can change it later." />
         <FormError>{error}</FormError>
         <Button type="submit" size="lg" className="w-full" loading={busy}>Create my gym</Button>
       </form>
