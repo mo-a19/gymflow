@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUp, BarChart3, CalendarCheck, Check, CreditCard, Menu,
 import { supabaseConfigured } from '@/lib/datasource';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/utils';
-import { GymLogo } from '@/components/Shell';
+import { BrandLogo } from '@/components/Brand';
 
 const FEATURES = [
   { icon: Users, title: 'Member management', text: 'Profiles, plans, joining and expiry dates, statuses and archive — searchable in a second.' },
@@ -63,8 +63,7 @@ export default function Landing() {
       <header className={cn('fixed inset-x-0 top-0 z-50 transition-all', scrolled ? 'bg-charcoal/90 shadow-lg backdrop-blur-md' : 'bg-transparent')}>
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-5 text-white">
           <Link to="/" className="flex items-center gap-2.5">
-            <GymLogo size={32} />
-            <span className="font-display text-lg font-bold">GymFlow</span>
+            <BrandLogo height={30} />
           </Link>
           <nav className="hidden items-center gap-7 text-[14px] text-white/70 md:flex">{nav}</nav>
           <div className="ml-auto hidden items-center gap-2 md:flex">
@@ -266,8 +265,7 @@ function Footer({ onDemo, loggedIn }: { onDemo: () => void; loggedIn: boolean })
       <div className="relative mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-5 pb-12 pt-16 sm:grid-cols-3 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
         <div className="col-span-2 sm:col-span-3 lg:col-span-1 lg:pr-10">
           <Link to="/" className="inline-flex items-center gap-2.5">
-            <GymLogo size={34} />
-            <span className="font-display text-xl font-bold">GymFlow</span>
+            <BrandLogo height={34} />
           </Link>
           <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-white/60">Members, check-ins, classes and payments in one place, for small gyms and studios.</p>
           <button onClick={onDemo} className="group mt-6 inline-flex items-center gap-2 rounded-lg bg-flame px-4 py-2.5 text-[14px] font-semibold transition hover:bg-flame-2">

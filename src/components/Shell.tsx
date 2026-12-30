@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DemoViewSwitch } from './DemoViewSwitch';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, CreditCard, Dumbbell, FlaskConical, Home, LayoutDashboard, LogOut, Menu, RotateCcw, ScanLine, Search, Settings, Tags, Users, X } from 'lucide-react';
+import { BrandIcon } from './Brand';
+import { CalendarDays, CreditCard, FlaskConical, Home, LayoutDashboard, LogOut, Menu, RotateCcw, ScanLine, Search, Settings, Tags, Users, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGym, useSession } from '@/lib/store';
 import { effectiveStatus } from '@/lib/logic';
@@ -19,13 +20,10 @@ const NAV = [
   { to: '/app/settings', label: 'Settings', icon: Settings, ownerOnly: true },
 ];
 
+/** A gym's own logo, or the GymFlow icon when it has none. */
 export function GymLogo({ size = 34, src }: { size?: number; src?: string | null }) {
   if (src) return <img src={src} alt="Gym logo" className="shrink-0 rounded-[10px] object-cover" style={{ width: size, height: size }} />;
-  return (
-    <span className="flex shrink-0 items-center justify-center rounded-[10px] bg-flame text-white shadow-[0_6px_18px_-6px_rgba(255,90,31,.7)]" style={{ width: size, height: size }}>
-      <Dumbbell style={{ width: size * 0.52, height: size * 0.52 }} />
-    </span>
-  );
+  return <BrandIcon size={size} />;
 }
 
 export function Shell({ children }: { children: ReactNode }) {

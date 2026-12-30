@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Dumbbell, FlaskConical, Info, Lock, Mail } from 'lucide-react';
+import { ArrowLeft, FlaskConical, Info, Lock, Mail } from 'lucide-react';
 import { useSession } from '@/lib/store';
 import { supabaseConfigured } from '@/lib/datasource';
 import { isEmail } from '@/lib/utils';
 import { Button, Field, Input } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
-import { GymLogo } from '@/components/Shell';
+import { BrandLogo } from '@/components/Brand';
 
 export default function Login() {
   const session = useSession();
@@ -60,12 +60,10 @@ export default function Login() {
         <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-flame/25 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-flame/10 blur-3xl" />
         <Link to="/" className="relative flex items-center gap-2.5">
-          <GymLogo />
-          <span className="font-display text-xl font-bold">GymFlow</span>
+          <BrandLogo height={36} />
         </Link>
         <div className="relative mt-auto max-w-md">
-          <Dumbbell className="h-10 w-10 text-flame" />
-          <h2 className="mt-5 font-display text-4xl font-bold leading-tight">Run your gym floor, not your spreadsheets.</h2>
+          <h2 className="font-display text-4xl font-bold leading-tight">Run your gym floor, not your spreadsheets.</h2>
           <p className="mt-4 text-[15px] leading-relaxed text-white/60">Members, check-ins, classes and payments in one calm dashboard built for small gyms and studios.</p>
         </div>
       </div>

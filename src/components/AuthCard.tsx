@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from './Brand';
 import { GymLogo } from './Shell';
 
 /** Small centred page used for invites, a new password and a new gym. */
@@ -8,8 +9,8 @@ export function AuthCard({ logo, title, text, children }: { logo?: string | null
     <div className="flex min-h-screen items-start justify-center bg-canvas px-4 py-10 sm:items-center">
       <div className="w-full max-w-md animate-fade-up">
         <Link to="/" className="mb-5 flex items-center justify-center gap-2.5">
-          <GymLogo src={logo} />
-          <span className="font-display text-lg font-bold">GymFlow</span>
+          {logo && <GymLogo src={logo} size={38} />}
+          <BrandLogo height={32} />
         </Link>
         <div className="card p-6 sm:p-8">
           <h1 className="font-display text-[22px] font-bold leading-tight">{title}</h1>
