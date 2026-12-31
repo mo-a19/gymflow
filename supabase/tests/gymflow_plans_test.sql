@@ -37,7 +37,18 @@ select t.no('nobody can send a payment event', $$select apply_gymflow_plan_event
 select t.no('nobody can ask about other addresses', $$select gymflow_plan_check('site@gym.test')$$, 'permission denied');
 select t.no('no plan, nothing to change', $$select gymflow_plan_context()$$, 'no GymFlow plan');
 
+-- A gym from before plans were sold.
+reset role; select t.be('');
+insert into auth.users values ('e0000000-0000-0000-0000-000000000000','early@gym.test');
+insert into gym_settings (owner_id,gym_name) values ('e0000000-0000-0000-0000-000000000000','Early Gym');
+insert into private.free_gyms values ('e0000000-0000-0000-0000-000000000000');
+set role authenticated; select t.be('e0000000-0000-0000-0000-000000000000');
+select t.eq('an older gym goes on without a plan', (my_gymflow_plan() ->> 'free')::boolean, true);
+insert into trainers (name,email) values ('Tina','');
+select t.no('nobody can make a gym free', $$insert into private.free_gyms values (auth.uid())$$, 'permission denied');
+
 reset role; select t.be(''); set role service_role;
+select t.eq('an older gym has no need to buy', gymflow_plan_check('early@gym.test'), 'has_plan');
 select t.eq('a new address may buy', gymflow_plan_check('new@x.test'), 'ok');
 select t.eq('the website owner has no need to', gymflow_plan_check('site@gym.test'), 'has_plan');
 select t.eq('a subscription that is not paid yet sends no email', (apply_gymflow_plan_event(t.ev('evt_1','subscription','sub_1','bo@gym.test',-10,'{"status":"incomplete"}')) ->> 'send_ready_email')::boolean, false);

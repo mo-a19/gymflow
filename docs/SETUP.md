@@ -101,6 +101,7 @@ The **Select plan** buttons on the home page use the same key. A visitor chooses
 
 - The account is made only after Stripe confirms the payment. A refused card gives no account and no email.
 - Prices, member limits and the texts are in one file: `supabase/functions/_shared/site-plans.ts`. After a change, upload the functions and the website again.
+- Gyms that existed before you ran `0008_gymflow_plans.sql` stay free.
 - Owners change plan, card or cancel in **Settings > GymFlow plan**. When a plan ends, the data stays and the gym is paused.
 - With a test key everybody can "pay" with a test card and get an account. The order page says that payments are in test mode. Test plans stop by themselves about a week after their last paid month.
 - If the email cannot be sent, the payment is kept and Stripe tries again for some days. The buyer can also use *Forgot password*.

@@ -42,10 +42,22 @@ language sql stable security definer set search_path = '' as $$
   where s.paid_at is not null and (s.owner_id = who or (s.owner_id is null and s.email = (select lower(u.email) from auth.users u where u.id = who)))
   order by coalesce(private.plan_runs(s), false) desc, s.created_at desc, s.subscription_id limit 1
 $$;
--- The website owner's own gym, or a website that has no gym yet.
+-- Gyms that were made before plans were sold keep working without one. Filled only the first time this file runs.
+-- To end that for a gym: delete from private.free_gyms where gym_id = '...';
+do $$
+begin
+  if to_regclass('private.free_gyms') is null then
+    create table private.free_gyms (gym_id uuid primary key references auth.users (id) on delete cascade);
+    insert into private.free_gyms select owner_id from public.gym_settings;
+  end if;
+end $$;
+alter table private.free_gyms enable row level security;
+revoke all on private.free_gyms from public, anon, authenticated;
+
+-- The website owner's own gym, an older gym, or a website that has no gym yet.
 create or replace function private.needs_no_plan(who uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select coalesce(who = (select gym_id from private.payment_gym), false) or not exists (select 1 from private.payment_gym)
+  select coalesce(who = (select gym_id from private.payment_gym), false) or exists (select 1 from private.free_gyms where gym_id = who) or not exists (select 1 from private.payment_gym)
 $$;
 revoke all on function private.plan_runs(public.gym_subscriptions), private.plan_of(uuid), private.needs_no_plan(uuid) from public, anon, authenticated;
 
@@ -129,7 +141,7 @@ declare who uuid; mail text := lower(trim(p_email));
 begin
   select id into who from auth.users where lower(email) = mail limit 1;
   if exists (select 1 from public.gym_subscriptions s where s.email = mail and private.plan_runs(s))
-     or (who is not null and (who = (select gym_id from private.payment_gym) or private.plan_runs(private.plan_of(who)))) then return 'has_plan'; end if;
+     or (who is not null and (who = (select gym_id from private.payment_gym) or exists (select 1 from private.free_gyms where gym_id = who) or private.plan_runs(private.plan_of(who)))) then return 'has_plan'; end if;
   if exists (select 1 from public.members where user_id = who) or exists (select 1 from public.staff where user_id = who) then return 'other_gym'; end if;
   return 'ok';
 end $$;
