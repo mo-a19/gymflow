@@ -10,11 +10,12 @@ A gym management web app for small gyms and fitness studios, with a login for th
 
 ## How it works
 
-An owner makes an account on the **Log in** page, gives the gym a name and a logo, and adds a first plan. Staff and members get in with an invite link from the gym. All data is in your own Supabase project and is private per gym and per role. The app needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Without them, the login page says that nobody can sign in yet.
+A gym owner chooses a GymFlow plan on the home page and pays with Stripe Checkout. Then an email with a link opens the account: choose a password, check the gym name, add a logo and a first membership plan. The first gym on a website belongs to the website owner and needs no plan. Staff and members get in with an invite link from the gym. All data is in your own Supabase project and is private per gym and per role. The app needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Without them, the login page says that nobody can sign in yet.
 
 ### Payments
 - **By hand:** *Record payment* writes down money you received at the desk or by bank. No card is charged.
-- **Online (off by default):** members pay with Stripe Checkout. It needs one setting, `STRIPE_SECRET_KEY` in the Supabase function secrets, and stays off until that is there. One website takes online payments for one gym, the first one made on it. The prices on the landing page are planned prices for GymFlow itself; nobody is charged for them.
+- **Online (off by default):** members pay with Stripe Checkout. It needs one setting, `STRIPE_SECRET_KEY` in the Supabase function secrets, and stays off until that is there. One website takes online payments for one gym, the first one made on it.
+- **GymFlow plans:** Starter ($19), Studio ($49) and Club ($99) a month, paid with the same Stripe key. The database checks the plan: member limit, classes and trainers from Studio up, and no new records after a plan has ended. Owners change plan, card or cancel in Settings.
 
 ---
 
@@ -52,7 +53,7 @@ An owner makes an account on the **Log in** page, gives the gym a name and a log
   - Schedule, edit, cancel and reinstate classes (trainer, date, time, capacity, location).
   - Register members from a side panel. Duplicate bookings, overbooking, booking expired members and booking started or cancelled classes are all blocked.
 - **Settings** — gym name, logo upload (≤300 KB), business email, phone, address, currency, opening hours per day, admin profile, and trainer management.
-- **Auth** — Supabase email/password sign-in and sign-up, guarded `/app` routes, and a short form for the first plan of a new gym.
+- **Auth** — Supabase email and password sign-in, guarded `/app` routes, and a short form for the first plan of a new gym.
 
 Validation, toasts, confirmation dialogs, loading skeletons, empty states and a responsive layout (mobile drawer sidebar) are used throughout.
 
@@ -116,10 +117,11 @@ src/
     PaymentModal.tsx
   pages/                   Landing, Login, Dashboard, Members, MemberDetail,
                            Plans, Attendance, Payments, Classes, Settings,
-                           Join, NewGym, ResetPassword, portal/ (member, trainer)
+                           Start (buy a plan), Join, NewGym, ResetPassword, portal/ (member, trainer)
 supabase/
-  migrations/              0001 to 0007, run in order
+  migrations/              0001 to 0008, run in order
   functions/               stripe-billing and stripe-webhook + tests
+  templates/               the two emails after buying a plan
   tests/                   SQL tests for rules, roles and gyms
   local/                   test backend for this computer
 ```
@@ -136,4 +138,4 @@ npm start             # local backend for the app; set PAYMENTS=1 for a pretend 
 
 **Also checked by hand on a hosted Supabase project:** owner sign-up with the confirmation email, a member, a check-in, a payment record, an invite link, a trainer, a class and a booking.
 
-**Not tested yet:** member and staff logins on the hosted project, custom email sending, and payments with a real Stripe key.
+**Not tested yet:** member and staff logins on the hosted project, custom email sending, buying a plan on the hosted project, and payments with a real Stripe key.

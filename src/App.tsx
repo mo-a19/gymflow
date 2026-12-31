@@ -5,6 +5,7 @@ import { ConfirmProvider } from './components/ui/overlay';
 import { Button, Card, Spinner } from './components/ui/primitives';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { loadAccess, SessionProvider, useSession, type Access } from './lib/store';
+import { loadMyPlan, PlanCtx, type MyPlan } from './lib/gymflowPlan';
 import type { Role } from './lib/types';
 
 const Landing = lazy(() => import('./pages/Landing'));
@@ -15,6 +16,7 @@ const TrainerApp = lazy(() => import('./pages/portal/TrainerApp'));
 const Join = lazy(() => import('./pages/Join'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const NewGym = lazy(() => import('./pages/NewGym'));
+const Start = lazy(() => import('./pages/Start'));
 
 function FullLoader() {
   return (
@@ -49,11 +51,17 @@ function RoleApp({ role, name }: { role: Role; name: string | null }) {
 function SignedIn() {
   const { signOut, email } = useSession();
   const [access, setAccess] = useState<Access | null>(null);
+  const [plan, setPlan] = useState<MyPlan | null>(null);
   const [error, setError] = useState('');
+  const reloadPlan = useCallback(async () => {
+    const p = await loadMyPlan();
+    setPlan(p);
+    return p;
+  }, []);
   const load = useCallback(() => {
     setError('');
-    loadAccess().then(setAccess, (e: Error) => setError(e.message));
-  }, []);
+    Promise.all([loadAccess(), reloadPlan()]).then(([a]) => setAccess(a), (e: Error) => setError(e.message));
+  }, [reloadPlan]);
   useEffect(load, [load, email]);
   if (error || access?.role === 'disabled')
     return (
@@ -70,9 +78,13 @@ function SignedIn() {
         </Card>
       </div>
     );
-  if (!access) return <FullLoader />;
-  if (access.role === 'none') return <NewGym onDone={load} />;
-  return <RoleApp role={access.role as Role} name={access.name} />;
+  if (!access || !plan) return <FullLoader />;
+  if (access.role === 'none') return <NewGym plan={plan} onDone={load} />;
+  return (
+    <PlanCtx.Provider value={{ plan, reload: reloadPlan }}>
+      <RoleApp role={access.role as Role} name={access.name} />
+    </PlanCtx.Provider>
+  );
 }
 
 export default function App() {
@@ -87,6 +99,8 @@ export default function App() {
                 <Route path="/" element={<Landing />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/join/:token" element={<Join />} />
+                <Route path="/start" element={<Start />} />
+                <Route path="/welcome" element={<ResetPassword welcome />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/app/*" element={<Guarded />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

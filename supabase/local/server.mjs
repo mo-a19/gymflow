@@ -28,7 +28,7 @@ export async function startBackend({ port = 54321, pgPort = 54392, payments = fa
   if (payments) Object.assign(env, { STRIPE_SECRET_KEY: 'sk_test_pretend', STRIPE_API_BASE: `${base}/pretend-stripe` });
 
   /* ---------------------------------------------------------------- auth */
-  const refresh = new Map();
+  const refresh = new Map(), outbox = [], mailBroken = { on: false };
   const jwt = (user) => {
     const body = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, email: user.email, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}`;
     return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`;
@@ -47,7 +47,7 @@ export async function startBackend({ port = 54321, pgPort = 54392, payments = fa
     refresh.set(r, u);
     return { access_token: jwt(u), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: r, user: publicUser(u) };
   };
-  async function auth(req, path, params, body, token) {
+  async function auth(req, path, params, body, token, apikey) {
     const bad = (code, msg, status = 400) => [status, { code: status, error_code: code, msg }];
     if (path === 'signup') {
       const email = String(body.email).trim().toLowerCase();
@@ -71,11 +71,26 @@ export async function startBackend({ port = 54321, pgPort = 54392, payments = fa
       return [200, session(u)];
     }
     if (path === 'recover') return [200, {}];
+    // Emails are not sent here: they go in a list that the tests read (GET /pretend-mail).
+    const mail = (kind, u) => outbox.push({ kind, to: u.email, link: `${params.get('redirect_to')}#${new URLSearchParams({ ...Object.fromEntries(Object.entries(session(u)).filter(([k]) => k !== 'user')), type: kind })}` });
+    if (path === 'invite' || path === 'otp') {
+      if (mailBroken.on) return bad('unexpected_failure', 'Error sending email', 500);
+      const email = String(body.email).toLowerCase();
+      let u = (await admin.query('select id, email from auth.users where email=$1', [email])).rows[0];
+      if (path === 'invite') {
+        if (apikey !== serviceKey) return bad('not_admin', 'User not allowed', 403);
+        if (u) return bad('email_exists', 'A user with this email address has already been registered', 422);
+        u = { id: randomUUID(), email };
+        await admin.query('insert into auth.users values ($1,$2)', [u.id, email]);
+      } else if (!u) return bad('otp_disabled', 'Signups not allowed for otp', 422);
+      mail(path === 'invite' ? 'invite' : 'magiclink', u);
+      return [200, {}];
+    }
     const c = claims(token);
     if (!c) return bad('bad_jwt', 'invalid JWT', 401);
     if (path === 'user' && req.method === 'PUT' && body.password) {
       const salt = randomBytes(16);
-      await admin.query('update auth.logins set salt=$2, hash=$3 where id=$1', [c.sub, salt, scryptSync(body.password, salt, 32)]);
+      await admin.query('insert into auth.logins values ($1,$2,$3) on conflict (id) do update set salt=$2, hash=$3', [c.sub, salt, scryptSync(body.password, salt, 32)]);
     }
     if (path === 'user') return [200, publicUser({ id: c.sub, email: c.email })];
     if (path === 'logout') return [204, null];
@@ -169,7 +184,7 @@ export async function startBackend({ port = 54321, pgPort = 54392, payments = fa
   }
 
   /* ---------------------------------------------------------------- pretend Stripe */
-  const sessions = new Map(), subs = new Map(), byKey = new Map(), events = new Map(), webhooks = new Map();
+  const sessions = new Map(), subs = new Map(), byKey = new Map(), events = new Map(), webhooks = new Map(), products = new Map(), portals = [];
   async function send(type, object, created = Math.floor(Date.now() / 1000), id = 'evt_' + randomBytes(9).toString('hex')) {
     const event = { id, type, created, data: { object } };
     events.set(id, event);
@@ -191,7 +206,7 @@ export async function startBackend({ port = 54321, pgPort = 54392, payments = fa
     }
     return out;
   };
-  const subObject = (s) => ({ id: s.id, object: 'subscription', status: s.status, customer: s.customer, metadata: s.metadata, cancel_at_period_end: s.cancel, items: { data: [{ current_period_end: s.end }] } });
+  const subObject = (s) => ({ id: s.id, object: 'subscription', status: s.status, customer: s.customer, metadata: s.metadata, cancel_at_period_end: s.cancel, items: { data: [{ id: 'si_' + s.id, current_period_end: s.end }] } });
   const invoice = (s, status) => ({ id: 'in_' + randomUUID().slice(0, 12), object: 'invoice', customer: s.customer, currency: s.currency, amount_due: s.amount, amount_paid: status === 'paid' ? s.amount : 0, parent: { subscription_details: { subscription: s.id, metadata: s.metadata } }, lines: { data: [{ period: { start: s.start, end: s.end } }] } });
   async function pay(sid, ok) {
     const s = sessions.get(sid);
@@ -229,11 +244,27 @@ export async function startBackend({ port = 54321, pgPort = 54392, payments = fa
       const s = subs.get(path.split('/')[2]);
       if (!s) return [404, { error: { message: 'No such subscription' } }];
       if (req.method === 'POST') {
-        s.cancel = nest(raw).cancel_at_period_end === 'true';
+        const f = nest(raw), p = f.items?.['0']?.price_data;
+        if (f.cancel_at_period_end) s.cancel = f.cancel_at_period_end === 'true';
+        if (p) {
+          if (s.cardRefused) return [402, { error: { message: 'Your card was declined.' } }];
+          s.metadata = { ...s.metadata, ...f.metadata };
+          s.amount = Number(p.unit_amount);
+        }
         await send('customer.subscription.updated', subObject(s));
       }
       return [200, subObject(s)];
     }
+    if (path.startsWith('v1/products')) {
+      const id = path.split('/')[2] ?? nest(raw).id;
+      if (req.method === 'POST') products.set(id, nest(raw).name);
+      return products.has(id) ? [200, { id, name: products.get(id) }] : [404, { error: { message: 'No such product' } }];
+    }
+    if (path === 'v1/billing_portal/configurations') {
+      if (req.method === 'POST') portals.push({ id: 'bpc_1', metadata: nest(raw).metadata });
+      return [200, req.method === 'POST' ? portals.at(-1) : { data: portals }];
+    }
+    if (path === 'v1/billing_portal/sessions') return [200, { url: nest(raw).return_url + '&portal=pretend' }];
     if (path.startsWith('v1/events/')) {
       const e = events.get(path.split('/')[2]);
       return e ? [200, e] : [404, { error: { message: 'No such event' } }];
@@ -250,7 +281,7 @@ export async function startBackend({ port = 54321, pgPort = 54392, payments = fa
     if (m && sessions.has(m[1])) {
       if (m[2]) return ['redirect', await pay(m[1], m[2] === 'ok')];
       const p = sessions.get(m[1]).form.line_items[0].price_data;
-      return ['html', `<!doctype html><meta name=viewport content="width=device-width"><title>Pretend payment page</title><body style="font:16px system-ui;max-width:420px;margin:60px auto;padding:0 16px"><h1>Pretend payment page</h1><p>For tests only. This is not Stripe and no money moves.</p><p><b>${p.product_data.name.replace(/</g, '&lt;')}</b><br>${(Number(p.unit_amount) / 100).toFixed(2)} ${p.currency.toUpperCase()}</p><form method=post action="${base}/pretend-stripe/pay/${m[1]}/ok"><button id=ok>Pay</button></form><form method=post action="${base}/pretend-stripe/pay/${m[1]}/no"><button id=no>Card is declined</button></form>`];
+      return ['html', `<!doctype html><meta name=viewport content="width=device-width"><title>Pretend payment page</title><body style="font:16px system-ui;max-width:420px;margin:60px auto;padding:0 16px"><h1>Pretend payment page</h1><p>For tests only. This is not Stripe and no money moves.</p><p><b>${(p.product_data?.name ?? products.get(p.product)).replace(/</g, '&lt;')}</b><br>${(Number(p.unit_amount) / 100).toFixed(2)} ${p.currency.toUpperCase()}</p><form method=post action="${base}/pretend-stripe/pay/${m[1]}/ok"><button id=ok>Pay</button></form><form method=post action="${base}/pretend-stripe/pay/${m[1]}/no"><button id=no>Card is declined</button></form>`];
     }
     return [404, { error: { message: 'Not in the local backend' } }];
   }
@@ -272,10 +303,11 @@ export async function startBackend({ port = 54321, pgPort = 54392, payments = fa
         const r = await handler(new Request(url, { method: req.method, headers: req.headers, body: raw || undefined }), (n) => env[n]);
         return res.writeHead(r.status, { ...cors, 'Content-Type': 'application/json' }).end(await r.text());
       }
-      if (area === 'pretend-stripe') out = await pretendStripe(req, [v, ...restPath].join('/'), raw);
+      if (area === 'pretend-mail') out = [200, outbox];
+      else if (area === 'pretend-stripe') out = await pretendStripe(req, [v, ...restPath].join('/'), raw);
       else {
         const body = raw ? JSON.parse(raw) : {};
-        if (area === 'auth') out = await auth(req, restPath.join('/'), url.searchParams, body, token);
+        if (area === 'auth') out = await auth(req, restPath.join('/'), url.searchParams, body, token, req.headers.apikey);
         else if (area === 'rest') out = await rest(req, restPath.join('/'), url.searchParams, body, token, req.headers.apikey);
         else out = [404, { message: 'Not found' }];
       }
@@ -289,7 +321,7 @@ export async function startBackend({ port = 54321, pgPort = 54392, payments = fa
   });
   await new Promise((ok, no) => server.once('error', no).listen(port, '127.0.0.1', ok));
   return {
-    base, admin, env, send, subs, sessions, pay, subObject, invoice, events, webhooks,
+    base, admin, env, send, subs, sessions, pay, subObject, invoice, events, webhooks, outbox, mailBroken,
     async stop() {
       server.closeAllConnections();
       await new Promise((r) => server.close(r));

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Building2, Clock, Pencil, Plus, Save, Trash2, User, Users, Dumbbell } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { BadgeCheck, Building2, Clock, Pencil, Plus, Save, Trash2, User, Users, Dumbbell } from 'lucide-react';
 import { useGym, useSession, type TrainerInput } from '@/lib/store';
 import { WEEKDAYS, type GymSettings, type Trainer } from '@/lib/types';
 import { isEmail, pluralize } from '@/lib/utils';
@@ -9,15 +10,19 @@ import { Modal, useConfirm } from '@/components/ui/overlay';
 import { useToast } from '@/components/ui/toast';
 import { LogoPicker } from '@/components/LogoPicker';
 import { Team } from '@/components/Team';
+import { NotInPlan, PlanPanel } from '@/components/PlanPanel';
+import { useMyPlan } from '@/lib/gymflowPlan';
 
-type Tab = 'general' | 'hours' | 'profile' | 'trainers' | 'team';
+type Tab = 'general' | 'hours' | 'profile' | 'trainers' | 'team' | 'plan';
 const DAY_LABEL: Record<(typeof WEEKDAYS)[number], string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 
 export default function SettingsPage() {
   const { data, saveSettings } = useGym();
   const { email } = useSession();
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>('general');
+  const { plan } = useMyPlan();
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'plan' && !plan.free ? 'plan' : 'general');
   const [form, setForm] = useState<GymSettings>(data.settings);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -59,7 +64,7 @@ export default function SettingsPage() {
     }
   };
 
-  const saveBar = tab !== 'trainers' && tab !== 'team' && (
+  const saveBar = tab !== 'trainers' && tab !== 'team' && tab !== 'plan' && (
     <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-4">
       {dirty && <span className="mr-auto text-[12.5px] text-ink-muted">You have unsaved changes</span>}
       <Button variant="secondary" disabled={!dirty} onClick={() => setForm(data.settings)}>
@@ -85,6 +90,7 @@ export default function SettingsPage() {
             { value: 'profile', label: <span className="inline-flex items-center gap-1.5"><User className="h-3.5 w-3.5" /> Your profile</span> },
             { value: 'trainers', label: <span className="inline-flex items-center gap-1.5"><Dumbbell className="h-3.5 w-3.5" /> Trainers</span>, count: data.trainers.length },
             { value: 'team', label: <span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" /> Team</span>, count: data.staff.length },
+            ...(plan.free ? [] : [{ value: 'plan' as const, label: <span className="inline-flex items-center gap-1.5"><BadgeCheck className="h-3.5 w-3.5" /> GymFlow plan</span> }]),
           ]}
         />
 
@@ -166,8 +172,9 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {tab === 'trainers' && <Trainers />}
+        {tab === 'trainers' && (plan.has_classes ? <Trainers /> : <NotInPlan owner />)}
         {tab === 'team' && <Team />}
+        {tab === 'plan' && <PlanPanel />}
         {saveBar}
       </Card>
     </div>

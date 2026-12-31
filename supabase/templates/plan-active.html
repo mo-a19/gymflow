@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <body style="margin:0;background:#f5f5f7;padding:32px 12px;font-family:Arial,Helvetica,sans-serif;color:#17171a">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden">
+        <tr><td style="background:#141416;padding:22px 32px;font-size:22px;font-weight:bold;color:#ffffff">Gym<span style="color:#ff5a1f">Flow</span></td></tr>
+        <tr><td style="padding:32px">
+          <h1 style="margin:0 0 12px;font-size:24px;line-height:1.3">Your GymFlow account is ready</h1>
+          <p style="margin:0 0 12px;font-size:15px;line-height:1.6">Your GymFlow plan is active. Press the button to log in and open your gym.</p>
+          <p style="margin:28px 0"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#ff5a1f;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 26px;border-radius:10px">Open GymFlow</a></p>
+          <p style="margin:0;font-size:13px;line-height:1.6;color:#6b6b76">Your login is {{ .Email }}. The button works once and only for a short time. After that, log in with your password at {{ .SiteURL }}/login. If you did not ask for this email, you can ignore it.</p>
+        </td></tr>
+      </table>
+      <p style="margin:18px 0 0;font-size:12px;color:#8a8a94">GymFlow. This mailbox does not read replies.</p>
+    </td></tr></table>
+  </body>
+</html>

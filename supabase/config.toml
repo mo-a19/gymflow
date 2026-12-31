@@ -9,3 +9,13 @@ verify_jwt = false
 # Stripe cannot log in. This function reads every event back from Stripe before it believes it.
 [functions.stripe-webhook]
 verify_jwt = false
+
+# The emails after somebody buys a GymFlow plan. On the hosted project, copy the subject and the file into
+# Authentication -> Emails -> Templates (Invite user, Magic link).
+[auth.email.template.invite]
+subject = "Your GymFlow account is ready"
+content_path = "./supabase/templates/welcome.html"
+
+[auth.email.template.magic_link]
+subject = "Your GymFlow plan is active"
+content_path = "./supabase/templates/plan-active.html"

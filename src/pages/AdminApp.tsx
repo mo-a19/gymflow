@@ -1,10 +1,12 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AlertTriangle, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { GymProvider, useGym } from '@/lib/store';
 import { FormError } from '@/components/AuthCard';
 import { Shell } from '@/components/Shell';
 import { PageLoader } from '@/components/gym';
+import { NotInPlan, PlanEnded } from '@/components/PlanPanel';
+import { useMyPlan } from '@/lib/gymflowPlan';
 import { Button, Card, Field, Input } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import Dashboard from './Dashboard';
@@ -29,6 +31,8 @@ export default function AdminApp({ role, name }: { role: 'owner' | 'front_desk';
 function Body() {
   const { loading, error, reload, isEmpty, data, role } = useGym();
   const owner = role === 'owner';
+  const { plan } = useMyPlan();
+  if (!plan.active) return <PlanEnded owner={owner} />;
   if (loading && data.members.length === 0) return <PageLoader />;
   if (error)
     return (
@@ -43,6 +47,12 @@ function Body() {
     );
   if (isEmpty && owner) return <EmptyGym />;
   return (
+    <>
+    {plan.status === 'past_due' && (
+      <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-[13px] text-danger-ink" role="alert">
+        The last payment for your GymFlow plan did not go through. <Link to="/app/settings?tab=plan" className="font-semibold underline">Update your card</Link>
+      </p>
+    )}
     <Routes>
       <Route index element={<Dashboard />} />
       <Route path="members" element={<Members />} />
@@ -50,10 +60,11 @@ function Body() {
       {owner && <Route path="plans" element={<Plans />} />}
       <Route path="attendance" element={<AttendancePage />} />
       <Route path="payments" element={<Payments />} />
-      <Route path="classes" element={<Classes />} />
+      <Route path="classes" element={plan.has_classes ? <Classes /> : <Card><NotInPlan owner={owner} /></Card>} />
       {owner && <Route path="settings" element={<SettingsPage />} />}
       <Route path="*" element={<Navigate to="/app" replace />} />
     </Routes>
+    </>
   );
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUp, BarChart3, CalendarCheck, Check, CreditCard, Menu, ScanLine, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
 import { supabaseConfigured } from '@/lib/datasource';
+import { SITE_PLANS } from '@/lib/gymflowPlan';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/Brand';
@@ -21,13 +22,7 @@ const STEPS = [
   { n: '03', title: 'Run the floor', text: 'Check members in, fill classes and log payments. The dashboard updates instantly.' },
 ];
 
-const PRICING = [
-  { name: 'Starter', price: 19, blurb: 'For personal trainers and small studios.', features: ['Up to 75 members', 'Check-ins & attendance', 'Payment records', 'Email support'] },
-  { name: 'Studio', price: 49, blurb: 'For growing gyms with group classes.', features: ['Up to 500 members', 'Classes & bookings', 'Trainer management', 'Revenue analytics'], featured: true },
-  { name: 'Club', price: 99, blurb: 'For busy multi-room facilities.', features: ['Unlimited members', 'Everything in Studio', 'Priority support', 'Data export'] },
-];
-
-const SIGN_UP = '/login?form=signup';
+const SIGN_UP = '/start';
 
 export default function Landing() {
   const { signedIn: loggedIn } = useSession();
@@ -207,9 +202,9 @@ export default function Landing() {
       {/* ------------------------------------------------ pricing */}
       <section id="pricing" className="scroll-mt-16 py-24">
         <div className="mx-auto max-w-6xl px-5">
-          <SectionTitle eyebrow="Pricing" title="Simple plans that grow with you" text="These are the planned prices. Nothing is charged when you create a gym today." />
+          <SectionTitle eyebrow="Pricing" title="Simple plans that grow with you" text="Pay by card. Your plan renews every month and you can cancel any time." />
           <div className="mt-14 grid items-start gap-5 md:grid-cols-3">
-            {PRICING.map((p) => (
+            {SITE_PLANS.map((p) => (
               <div key={p.name} className={cn('relative rounded-2xl border p-7', p.featured ? 'border-charcoal bg-charcoal text-white shadow-[0_30px_60px_-25px_rgba(0,0,0,.6)] md:-translate-y-3' : 'border-line bg-white')}>
                 {p.featured && <span className="absolute -top-3 left-7 rounded-full bg-flame px-3 py-1 text-[11.5px] font-semibold text-white">Most popular</span>}
                 <h3 className="font-display text-lg font-bold">{p.name}</h3>
@@ -225,8 +220,8 @@ export default function Landing() {
                     </li>
                   ))}
                 </ul>
-                <Link to={start} className={cn('mt-7 block w-full rounded-xl py-3 text-center text-[14px] font-semibold transition', p.featured ? 'bg-flame text-white hover:bg-flame-2' : 'border border-line-strong hover:bg-canvas')}>
-                  {loggedIn ? 'Open dashboard' : 'Create your gym'}
+                <Link to={`/start?plan=${p.id}`} className={cn('mt-7 block w-full rounded-xl py-3 text-center text-[14px] font-semibold transition', p.featured ? 'bg-flame text-white hover:bg-flame-2' : 'border border-line-strong hover:bg-canvas')}>
+                  Select plan<span className="sr-only"> {p.name}</span>
                 </Link>
               </div>
             ))}
@@ -281,7 +276,7 @@ function Footer({ start, loggedIn }: { start: string; loggedIn: boolean }) {
               <li><Link to="/login" className={link}>Log in</Link></li>
               {supabaseConfigured && (
                 <>
-                  <li><Link to={SIGN_UP} className={link}>Create an account</Link></li>
+                  <li><Link to={SIGN_UP} className={link}>Choose a plan</Link></li>
                   <li><Link to="/login?form=forgot" className={link}>Forgot password</Link></li>
                 </>
               )}

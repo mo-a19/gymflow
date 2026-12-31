@@ -23,13 +23,15 @@ You need Node 20 or newer on your computer, and this project folder.
    - `supabase/migrations/0005_member_and_trainer_pages.sql`
    - `supabase/migrations/0006_close_trigger_functions.sql`
    - `supabase/migrations/0007_one_key_payments.sql`
+   - `supabase/migrations/0008_gymflow_plans.sql`
 3. Open **Authentication > URL Configuration**.
    - *Site URL*: your website, for example `https://yourdomain.com`
    - *Redirect URLs*: add `https://yourdomain.com/**`
 4. Open **Authentication > Sign In / Providers > Email**. Keep "Confirm email" **on**. Set the shortest password to 8.
-5. **Set up email sending.** Without this, members cannot finish their login. Supabase's own test emails only go to people in your Supabase team, and only 2 per hour.
-   - Make a mailbox such as `no-reply@yourdomain.com`.
-   - In Supabase open **Authentication > Emails > SMTP Settings**. Turn on custom SMTP. Fill in the mailbox address, its password, and the server name and port that your email provider shows.
+5. **Set up email sending.** Without this, members cannot finish their login and buyers get no welcome email. Supabase's own test emails only go to people in your Supabase team, and only 2 per hour.
+   - Use a sending service such as Resend (no mailbox needed) or a mailbox such as `no-reply@yourdomain.com`.
+   - In Supabase open **Authentication > Emails > SMTP Settings**. Turn on custom SMTP. Fill in the sender address, the user name, the password, and the server name and port that your provider shows.
+   - Open **Templates** next to it and copy in the two emails for people who buy a plan. *Invite user*: subject `Your GymFlow account is ready`, text from `supabase/templates/welcome.html`. *Magic link*: subject `Your GymFlow plan is active`, text from `supabase/templates/plan-active.html`.
 6. Open **Project Settings > API**. Copy the **Project URL** and the **publishable** key (older projects call it **anon**). You need them in part 2.
 
 Good to know: Supabase pauses a free project that nobody uses for about a week. You can start it again in the Supabase dashboard.
@@ -52,7 +54,7 @@ The website is only files, so any Hostinger web hosting plan works. No Node serv
 3. In Hostinger open **File Manager** and go to `public_html`. If there is already a website in it, make a copy first.
 4. Upload everything that is **inside** `dist` (not the folder itself). Make sure the file **`.htaccess`** is there too. It starts with a dot, so your computer may hide it. Without it, a page such as `/app/members` gives "not found" when you refresh.
 5. Turn on the free **SSL** certificate for the domain. The camera for QR check-in works only on `https`.
-6. Test it: open the website, press **Login > Create an account**, confirm the email, and give your gym a name and a logo. That login is now the **owner**.
+6. Test it: open the website, open `/login?form=signup`, create an account, confirm the email, and give your gym a name and a logo. That login is now the **owner** of the website: this first gym needs no GymFlow plan. Everybody after you chooses a plan and pays first.
 
 To change the website later: build again and upload the new files.
 
@@ -71,7 +73,7 @@ You need **one key**: the Stripe secret key. Start with the test key (`sk_test_â
    npx supabase login
    npx supabase functions deploy stripe-billing stripe-webhook --use-api --project-ref YOUR-PROJECT-ID
    ```
-   If your project is older, also run `supabase/migrations/0007_one_key_payments.sql` in the SQL Editor.
+   If your project is older, also run `supabase/migrations/0007_one_key_payments.sql` and `0008_gymflow_plans.sql` in the SQL Editor.
 2. In Supabase open **Edge Functions > Secrets** and add:
 
    | Name | Value |
@@ -92,6 +94,16 @@ How it works:
 - Only Stripe can change a membership: for every message, the server reads the event back from Stripe with your key. Opening the "payment done" page does nothing by itself.
 - Refunds are made in Stripe. They do **not** change the membership in GymFlow. Change the date by hand if you need to.
 - One website takes online payments for one gym: the first gym that was made on it. Members of other gyms see that online payment is off.
+
+### Selling GymFlow plans
+
+The **Select plan** buttons on the home page use the same key. A visitor chooses Starter, Studio or Club, pays on Stripe, and gets the email "Your GymFlow account is ready" with a link to choose a password. Then the gym opens.
+
+- The account is made only after Stripe confirms the payment. A refused card gives no account and no email.
+- Prices, member limits and the texts are in one file: `supabase/functions/_shared/site-plans.ts`. After a change, upload the functions and the website again.
+- Owners change plan, card or cancel in **Settings > GymFlow plan**. When a plan ends, the data stays and the gym is paused.
+- With a test key everybody can "pay" with a test card and get an account. The order page says that payments are in test mode. Test plans stop by themselves about a week after their last paid month.
+- If the email cannot be sent, the payment is kept and Stripe tries again for some days. The buyer can also use *Forgot password*.
 
 To switch online payment off: first turn off the automatic renewals that already run (on the member's page or in Stripe), then remove `STRIPE_SECRET_KEY` in Supabase.
 

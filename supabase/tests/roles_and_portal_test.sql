@@ -57,6 +57,10 @@ select t.put('trainer', create_invite('trainer', p_trainer_id => 'dddddddd-0000-
 select t.put('ann',     create_invite('member', p_member_id => 'bbbbbbbb-0000-0000-0000-0000000000a1'));
 
 select t.be('b0000000-0000-0000-0000-000000000000');
+select t.no('a second gym needs a GymFlow plan', $$select create_gym('Gym B', 'Bo Owner')$$, 'Choose a GymFlow plan');
+reset role;
+insert into gym_subscriptions (subscription_id,email,plan,plan_name,price,status,current_period_end,paid_at) values ('sub_gym_b','owner-b@gym.test','club','Club',99,'active',now()+interval '30 days',now());
+set role authenticated;
 select create_gym('Gym B', 'Bo Owner');
 insert into members (id,full_name,email,join_date,expiry_date) values ('bbbbbbbb-0000-0000-0000-0000000000b1','Bob B','bob@x.test',current_date,current_date+30);
 insert into classes (id,name,class_date,start_time,end_time,capacity) values ('cccccccc-0000-0000-0000-0000000000b1','B class',current_date+3,'07:00','08:00',5);

@@ -1,6 +1,7 @@
 // The two web endpoints. They only use web standards, so the tests can call them directly.
 import { billing, UserError, type BillingContext } from './billing.ts';
 import { toCommand } from './events.ts';
+import { sendReadyEmail, siteBilling, toPlanCommand } from './site.ts';
 import { stripeClient, verifySignature, type Json, type StripeCall } from './stripe.ts';
 import { ensureWebhook, isOurCall } from './webhook.ts';
 
@@ -52,26 +53,40 @@ function client(env: Env, fetcher: typeof fetch): StripeCall | null {
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const reply = (status: number, body: Json) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-/** POST { action: 'status' | 'checkout' | 'cancel' | 'resume', member_id? } with the caller's login. */
+/** New secret keys (sb_secret_...) are not login tokens and go only in the apikey header. */
+const asServer = (env: Env, fn: string, args: Json, fetcher: typeof fetch) => {
+  const key = serverKey(env);
+  return rpc(env, fn, args, key, key.startsWith('sb_') ? '' : key, fetcher);
+};
+
+/** POST { action: 'status' | 'checkout' | 'cancel' | 'resume', member_id? } with the caller's login: a member and their gym.
+ *  POST { action: 'plan_status' | 'plan_checkout' | 'plan_change' | 'plan_portal' }: a gym owner and GymFlow. The first two need no login. */
 export async function handleBilling(req: Request, env: Env, fetcher: typeof fetch = fetch): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return reply(405, { error: 'Use POST' });
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  if (!token) return reply(401, { error: 'Log in first.' });
   const input = (await req.json().catch(() => ({}))) as Json;
+  if (!token && input.action !== 'plan_status' && input.action !== 'plan_checkout') return reply(401, { error: 'Log in first.' });
   try {
     // Asked with the caller's own login, so the database decides whose membership this is.
     const ask = (fn: string, args: Json) => rpc(env, fn, args, apiKey(env, 'SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY'), token, fetcher);
     const action = String(input.action);
+    const stripe = client(env, fetcher);
+    // With an own signing secret the webhook was made by hand in Stripe, so we leave it alone.
+    const prepare = async () => { if (stripe && !env('STRIPE_WEBHOOK_SECRET')) await ensureWebhook(stripe, serverKey(env), env('SUPABASE_URL') ?? ''); };
+    if (action.startsWith('plan_')) return reply(200, await siteBilling(input, {
+      stripe, prepare, siteUrl: siteOf(req, env),
+      testMode: /^(sk|rk)_test_/.test(secretKey(env)),
+      check: (email) => asServer(env, 'gymflow_plan_check', { p_email: email }, fetcher),
+      context: () => ask('gymflow_plan_context', {}),
+    }));
     const gym = await ask('billing_status', {});
     const ctx = (action === 'status' ? gym : { ...(await ask('billing_context', { p_member_id: input.member_id ?? null })), takes_payments: gym.takes_payments }) as BillingContext;
-    const stripe = client(env, fetcher);
     return reply(200, await billing(action, ctx, {
       stripe,
       gymId: env('STRIPE_GYM_ID') || undefined,
       siteUrl: siteOf(req, env),
-      // With an own signing secret the webhook was made by hand in Stripe, so we leave it alone.
-      prepare: async () => { if (stripe && !env('STRIPE_WEBHOOK_SECRET')) await ensureWebhook(stripe, serverKey(env), env('SUPABASE_URL') ?? ''); },
+      prepare,
     }));
   } catch (e) {
     if (e instanceof UserError) return reply(400, { error: e.message });
@@ -108,10 +123,26 @@ export async function handleWebhook(req: Request, env: Env, fetcher: typeof fetc
     }
   }
   try {
+    const plan = await toPlanCommand(event, stripe);
+    if (plan) {
+      const { result, send_ready_email, email } = await asServer(env, 'apply_gymflow_plan_event', { e: plan }, fetcher);
+      if (send_ready_email) {
+        // The payment is already saved. If the email fails, Stripe sends the event again and only the email is repeated.
+        await sendReadyEmail(async (path, body) => {
+          const key = serverKey(env);
+          const res = await fetcher(`${env('SUPABASE_URL')}/auth/v1/${path}`, {
+            method: 'POST',
+            headers: { apikey: key, ...(key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` }), 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          return { status: res.status, body: await res.json().catch(() => null) };
+        }, email, plan.site);
+        await asServer(env, 'gymflow_ready_email_sent', { p_subscription: plan.subscription }, fetcher);
+      }
+      return reply(200, { received: true, result });
+    }
     const command = await toCommand(event, stripe, env('STRIPE_GYM_ID') || undefined);
-    const key = serverKey(env);
-    // New secret keys (sb_secret_...) are not login tokens and go only in the apikey header.
-    const result = await rpc(env, 'apply_stripe_event', { e: command }, key, key.startsWith('sb_') ? '' : key, fetcher);
+    const result = await asServer(env, 'apply_stripe_event', { e: command }, fetcher);
     return reply(200, { received: true, result });
   } catch (e) {
     console.error('stripe-webhook:', (e as Error).message);

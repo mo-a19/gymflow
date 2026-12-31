@@ -113,16 +113,13 @@ export default function Login() {
               )}
               <p className="text-center text-[13px] text-ink-muted">
                 {mode === 'signin' ? 'New gym?' : mode === 'forgot' ? 'Know it again?' : 'Already have an account?'}{' '}
-                <button
-                  type="button"
-                  className="font-semibold text-flame-dark hover:underline"
-                  onClick={() => {
-                    setMode(mode === 'signin' ? 'signup' : 'signin');
-                    setErrors({});
-                  }}
-                >
-                  {mode === 'signin' ? 'Create an account' : 'Sign in'}
-                </button>
+                {mode === 'signin' ? (
+                  <Link to="/start" className="font-semibold text-flame-dark hover:underline">Choose a plan</Link>
+                ) : (
+                  <button type="button" className="font-semibold text-flame-dark hover:underline" onClick={() => { setMode('signin'); setErrors({}); }}>
+                    Sign in
+                  </button>
+                )}
               </p>
             </form>
           )}
