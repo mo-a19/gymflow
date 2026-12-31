@@ -10,7 +10,7 @@ import { useConfirm } from '@/components/ui/overlay';
 import { useToast } from '@/components/ui/toast';
 import { supabase } from '@/lib/datasource';
 import { daysUntil, effectiveStatus, paymentState } from '@/lib/logic';
-import { DemoPortal, SupabasePortal, type MemberHome, type PortalClass, type PortalSource } from '@/lib/portal';
+import { Portal, type MemberHome, type PortalClass } from '@/lib/portal';
 import { WEEKDAYS, type Member } from '@/lib/types';
 import { useLive } from '@/lib/useLive';
 import { formatCurrency } from '@/lib/utils';
@@ -24,16 +24,16 @@ const TABS = [
 ];
 interface PageProps {
   home: MemberHome;
-  source: PortalSource;
+  source: Portal;
   reload: () => Promise<MemberHome | null>;
 }
 
-export default function MemberApp({ mode }: { mode: 'demo' | 'supabase' }) {
-  const source = useMemo<PortalSource>(() => (mode === 'demo' ? new DemoPortal() : new SupabasePortal(supabase!)), [mode]);
+export default function MemberApp() {
+  const source = useMemo(() => new Portal(supabase!), []);
   const { data, error, reload } = useLive(() => source.memberHome());
   const p = data && { home: data, source, reload };
   return (
-    <PortalShell gym={data?.gym} name={data?.member.full_name ?? ''} tabs={TABS} demo={mode === 'demo'}>
+    <PortalShell gym={data?.gym} name={data?.member.full_name ?? ''} tabs={TABS}>
       {p ? (
         <Routes>
           <Route index element={<HomePage {...p} />} />

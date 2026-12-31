@@ -5,7 +5,7 @@ import { PageLoader, fmtTime } from '@/components/gym';
 import { EmptyState, PageHeader } from '@/components/ui/data';
 import { Avatar, Badge, Card, Progress } from '@/components/ui/primitives';
 import { supabase } from '@/lib/datasource';
-import { DemoPortal, SupabasePortal, type PortalSource, type TrainerHome } from '@/lib/portal';
+import { Portal, type TrainerHome } from '@/lib/portal';
 import { useLive } from '@/lib/useLive';
 import { cn } from '@/lib/utils';
 import { DateTile, PortalError, PortalShell } from './PortalShell';
@@ -15,11 +15,11 @@ const TABS = [
   { to: '/app/past', label: 'Past classes', icon: History },
 ];
 
-export default function TrainerApp({ mode }: { mode: 'demo' | 'supabase' }) {
-  const source = useMemo<PortalSource>(() => (mode === 'demo' ? new DemoPortal() : new SupabasePortal(supabase!)), [mode]);
+export default function TrainerApp() {
+  const source = useMemo(() => new Portal(supabase!), []);
   const { data, error, reload } = useLive(() => source.trainerHome());
   return (
-    <PortalShell gym={data?.gym} name={data?.trainer.name ?? ''} tabs={TABS} demo={mode === 'demo'}>
+    <PortalShell gym={data?.gym} name={data?.trainer.name ?? ''} tabs={TABS}>
       {data ? (
         <Routes>
           <Route index element={<List home={data} past={false} />} />

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from './components/ui/toast';
 import { ConfirmProvider } from './components/ui/overlay';
 import { Button, Card, Spinner } from './components/ui/primitives';
@@ -32,31 +32,17 @@ function ScrollTop() {
   return null;
 }
 
-/** /demo — one click into a fully seeded, fictional gym. /demo?as=member opens the member view. */
-function StartDemo() {
-  const { startDemo } = useSession();
-  const navigate = useNavigate();
-  useEffect(() => {
-    const as = new URLSearchParams(window.location.search).get('as') as Role;
-    startDemo((['owner', 'front_desk', 'trainer', 'member'] as Role[]).includes(as) ? as : 'owner');
-    navigate('/app', { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return <FullLoader />;
-}
-
 function Guarded() {
-  const { ready, mode, demoRole } = useSession();
+  const { ready, signedIn } = useSession();
   if (!ready) return <FullLoader />;
-  if (!mode) return <Navigate to="/login" replace />;
-  if (mode === 'demo') return <RoleApp key={demoRole} mode="demo" role={demoRole} name={null} />;
+  if (!signedIn) return <Navigate to="/login" replace />;
   return <SignedIn />;
 }
 
-function RoleApp({ mode, role, name }: { mode: 'demo' | 'supabase'; role: Role; name: string | null }) {
-  if (role === 'member') return <MemberApp mode={mode} />;
-  if (role === 'trainer') return <TrainerApp mode={mode} />;
-  return <AdminApp mode={mode} role={role} name={name} />;
+function RoleApp({ role, name }: { role: Role; name: string | null }) {
+  if (role === 'member') return <MemberApp />;
+  if (role === 'trainer') return <TrainerApp />;
+  return <AdminApp role={role} name={name} />;
 }
 
 /** Asks the database which kind of login this is and opens the right app. */
@@ -86,7 +72,7 @@ function SignedIn() {
     );
   if (!access) return <FullLoader />;
   if (access.role === 'none') return <NewGym onDone={load} />;
-  return <RoleApp mode="supabase" role={access.role as Role} name={access.name} />;
+  return <RoleApp role={access.role as Role} name={access.name} />;
 }
 
 export default function App() {
@@ -100,7 +86,6 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Landing />} />
                 <Route path="/login" element={<Login />} />
-                <Route path="/demo" element={<StartDemo />} />
                 <Route path="/join/:token" element={<Join />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/app/*" element={<Guarded />} />

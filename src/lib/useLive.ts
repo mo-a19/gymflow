@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEMO_KEY } from './datasource';
 
-/** Loads something, keeps it fresh when the person comes back to the tab, and follows demo changes in other tabs. */
+/** Loads something and keeps it fresh when the person comes back to the tab. */
 export function useLive<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
@@ -23,14 +22,11 @@ export function useLive<T>(load: () => Promise<T>) {
   useEffect(() => {
     reload();
     const show = () => document.visibilityState === 'visible' && Date.now() - last.current > 15_000 && void reload();
-    const storage = (e: StorageEvent) => e.key === DEMO_KEY && e.newValue && void reload();
     window.addEventListener('focus', show);
     document.addEventListener('visibilitychange', show);
-    window.addEventListener('storage', storage);
     return () => {
       window.removeEventListener('focus', show);
       document.removeEventListener('visibilitychange', show);
-      window.removeEventListener('storage', storage);
     };
   }, [reload]);
   return { data, error, reload };

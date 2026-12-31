@@ -22,7 +22,7 @@ const ACT_ICON: Record<Activity['kind'], typeof Users> = {
 };
 
 export default function Dashboard() {
-  const { data, mode, role, userName } = useGym();
+  const { data, role, userName } = useGym();
   const owner = role === 'owner';
   const money = useMoney();
   const s = useMemo(() => dashboardStats(data), [data]);
@@ -182,7 +182,7 @@ export default function Dashboard() {
         </Card>
 
         <Card>
-          <CardHeader title="Recent activity" subtitle={mode === 'demo' ? 'Includes fictional demo events' : 'Latest changes in your gym'} />
+          <CardHeader title="Recent activity" subtitle="Latest changes in your gym" />
           <ul className="max-h-[320px] overflow-y-auto px-4 pb-4">
             {data.activity.length === 0 && <li className="py-8 text-center text-[13px] text-ink-muted">No activity yet.</li>}
             {[...data.activity]

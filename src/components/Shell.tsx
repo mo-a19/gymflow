@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DemoViewSwitch } from './DemoViewSwitch';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { supabaseConfigured } from '@/lib/datasource';
 import { BrandIcon } from './Brand';
-import { CalendarDays, CreditCard, FlaskConical, Home, LayoutDashboard, LogOut, Menu, RotateCcw, ScanLine, Search, Settings, Tags, Users, X } from 'lucide-react';
+import { CalendarDays, CreditCard, Home, LayoutDashboard, LogOut, Menu, ScanLine, Search, Settings, Tags, Users, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useGym, useSession } from '@/lib/store';
 import { effectiveStatus } from '@/lib/logic';
 import { Avatar } from './ui/primitives';
-import { Dropdown, useConfirm } from './ui/overlay';
+import { Dropdown } from './ui/overlay';
 import { StatusBadge } from './gym';
 
 const NAV = [
@@ -30,7 +28,7 @@ export function GymLogo({ size = 34, src }: { size?: number; src?: string | null
 export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const { data, mode, role } = useGym();
+  const { data, role } = useGym();
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -67,19 +65,6 @@ export function Shell({ children }: { children: ReactNode }) {
           </NavLink>
         ))}
       </nav>
-      {mode === 'demo' && (
-        <div className="mx-3 mb-3 rounded-xl border border-flame/30 bg-flame/10 p-3 text-[12px] leading-relaxed text-white/80">
-          <div className="mb-1 flex items-center gap-1.5 font-semibold text-flame-2">
-            <FlaskConical className="h-3.5 w-3.5" /> Demo mode
-          </div>
-          Fictional people and payments, stored in this browser.
-          {supabaseConfigured && (
-            <Link to="/login?form=signup" className="mt-1.5 block font-semibold text-flame-2 hover:underline">
-              Create your own gym
-            </Link>
-          )}
-        </div>
-      )}
       <div className="border-t border-white/10 p-3">
         <Link to="/" className="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] text-white/55 hover:bg-white/[0.04] hover:text-white">
           <Home className="h-4 w-4" /> GymFlow website
@@ -111,10 +96,9 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 function TopBar({ onMenu }: { onMenu: () => void }) {
-  const { mode, resetDemo, role, userName } = useGym();
+  const { role, userName } = useGym();
   const session = useSession();
   const navigate = useNavigate();
-  const confirm = useConfirm();
   const name = userName || session.email || 'Owner';
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line bg-white/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
@@ -123,7 +107,6 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
       </button>
       <MemberSearch />
       <div className="ml-auto flex items-center gap-2">
-        {mode === 'demo' && <DemoViewSwitch />}
         <Dropdown
           width="w-60"
           header={
@@ -136,20 +119,9 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
           }
           items={[
             ...(role === 'owner' ? [{ label: 'Settings', icon: <Settings />, onClick: () => navigate('/app/settings') }] : []),
-            ...(mode === 'demo'
-              ? [
-                  {
-                    label: 'Reset demo data',
-                    icon: <RotateCcw />,
-                    onClick: async () => {
-                      if (await confirm({ title: 'Reset demo data?', description: 'All changes are discarded and the original fictional gym is restored.', confirmLabel: 'Reset', tone: 'danger' })) resetDemo();
-                    },
-                  },
-                ]
-              : []),
             { divider: true, label: '' },
             {
-              label: mode === 'demo' ? 'Exit demo' : 'Sign out',
+              label: 'Sign out',
               icon: <LogOut />,
               onClick: async () => {
                 await session.signOut();

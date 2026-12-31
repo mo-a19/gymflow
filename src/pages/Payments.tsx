@@ -19,7 +19,7 @@ type Filter = 'all' | PayState;
 const PAGE = 15;
 
 export default function Payments() {
-  const { data, deletePayment, role, mode } = useGym();
+  const { data, deletePayment, role } = useGym();
   const owner = role === 'owner';
   const money = useMoney();
   const toast = useToast();
@@ -35,8 +35,8 @@ export default function Payments() {
   const [online, setOnline] = useState(false);
 
   useEffect(() => {
-    if (mode !== 'demo' && supabase) void onlinePaymentsOn(supabase).then(setOnline);
-  }, [mode]);
+    if (supabase) void onlinePaymentsOn(supabase).then(setOnline);
+  }, []);
 
   useEffect(() => {
     setPage(1);
@@ -108,7 +108,7 @@ export default function Payments() {
             </>
           ) : (
             <>
-              <b className="text-ink">Online payment is off.</b> You record every payment here by hand{data.payments.some((p) => p.reference.startsWith('DEMO-')) ? '. Payments with a DEMO- reference are fictional' : ''}.
+              <b className="text-ink">Online payment is off.</b> You record every payment here by hand.
             </>
           )}
         </span>

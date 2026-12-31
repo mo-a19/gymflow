@@ -14,7 +14,7 @@ export default function ResetPassword() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  if (session.ready && session.mode !== 'supabase')
+  if (session.ready && !session.signedIn)
     return (
       <AuthCard title="This link does not work any more" text="Ask for a new one on the login page.">
         <Link to="/login" className="mt-5 block">

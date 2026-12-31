@@ -8,28 +8,13 @@ A gym management web app for small gyms and fitness studios, with a login for th
 
 ---
 
-## Two ways to run it
+## How it works
 
-| Mode | Where the data lives | When it's used |
-|---|---|---|
-| **Demo** | The browser's `localStorage` (fictional data) | **Try demo** button, or `/demo`. Always available, no setup. |
-| **Supabase** | Your Supabase Postgres, private per gym and per role via RLS | **Login** page, when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set |
-
-If the Supabase variables are not set, the login page says so plainly and points to the demo.
-
-### Demo data (fictional)
-The demo loads a fictional gym, *Iron Pulse Fitness*, with:
-- 30 members
-- 3 plans (Basic $29/mo, Premium $59/mo, Annual $549/yr)
-- 5 trainers and 10 upcoming classes, one of them full
-- 12 months of payment history, including pending and overdue renewals (references start with `DEMO-`)
-- 30 days of attendance, with a few members currently checked in
-
-Dates are generated relative to today, so the demo always looks current. Use **Profile menu → Reset demo data** to restore it. **View as** (top right) shows the same gym as the owner, front desk, trainer or member. `/demo?as=member` opens a view directly.
+An owner makes an account on the **Log in** page, gives the gym a name and a logo, and adds a first plan. Staff and members get in with an invite link from the gym. All data is in your own Supabase project and is private per gym and per role. The app needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Without them, the login page says that nobody can sign in yet.
 
 ### Payments
 - **By hand:** *Record payment* writes down money you received at the desk or by bank. No card is charged.
-- **Online (off by default):** members pay with Stripe Checkout. It needs one setting, `STRIPE_SECRET_KEY` in the Supabase function secrets, and stays off until that is there. The demo never takes payments, and the prices on the landing page are only an example.
+- **Online (off by default):** members pay with Stripe Checkout. It needs one setting, `STRIPE_SECRET_KEY` in the Supabase function secrets, and stays off until that is there. One website takes online payments for one gym, the first one made on it. The prices on the landing page are planned prices for GymFlow itself; nobody is charged for them.
 
 ---
 
@@ -67,7 +52,7 @@ Dates are generated relative to today, so the demo always looks current. Use **P
   - Schedule, edit, cancel and reinstate classes (trainer, date, time, capacity, location).
   - Register members from a side panel. Duplicate bookings, overbooking, booking expired members and booking started or cancelled classes are all blocked.
 - **Settings** — gym name, logo upload (≤300 KB), business email, phone, address, currency, opening hours per day, admin profile, and trainer management.
-- **Auth** — Supabase email/password sign-in and sign-up, guarded `/app` routes, and a prompt to load sample data (or start empty) for a new account.
+- **Auth** — Supabase email/password sign-in and sign-up, guarded `/app` routes, and a short form for the first plan of a new gym.
 
 Validation, toasts, confirmation dialogs, loading skeletons, empty states and a responsive layout (mobile drawer sidebar) are used throughout.
 
@@ -105,7 +90,7 @@ Follow part 1 of [docs/SETUP.md](docs/SETUP.md): run the files in `supabase/migr
 
 `netlify.toml` is included: build `npm run build`, publish `dist`, Node 20, plus the SPA redirect for deep links.
 
-- **Git:** push to GitHub → Netlify → *Add new site → Import from Git*. Add the two `VITE_SUPABASE_*` variables in *Site settings → Environment variables* if you want real accounts. Leave them out for a demo-only site.
+- **Git:** push to GitHub → Netlify → *Add new site → Import from Git*. Add the two `VITE_SUPABASE_*` variables in *Site settings → Environment variables*.
 - **Manual:** `npm run build`, then drag `dist/` into Netlify's deploy dropzone.
 
 ## Hostinger or other static hosting
@@ -120,10 +105,10 @@ src/
   lib/
     types.ts               row types (mirror the SQL tables)
     logic.ts               pure rules: status, expiry, payment state, dashboard stats
-    seed.ts                deterministic fictional demo data
-    datasource.ts          DemoSource (localStorage) and SupabaseSource
+    defaults.ts            settings of a new gym, new ids
+    datasource.ts          reads and saves the gym's data in Supabase
     store.tsx              session + gym state, actions with validation
-    portal.ts              data for the member and trainer pages (demo and Supabase)
+    portal.ts              data for the member and trainer pages
   components/
     ui/                    buttons, inputs, modal, drawer, dropdown, toast, tables…
     Shell.tsx              sidebar layout, member search, profile menu

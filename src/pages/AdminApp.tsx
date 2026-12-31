@@ -1,10 +1,11 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { AlertTriangle, Database, Sparkles } from 'lucide-react';
+import { AlertTriangle, Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { GymProvider, useGym, useSession } from '@/lib/store';
+import { GymProvider, useGym } from '@/lib/store';
+import { FormError } from '@/components/AuthCard';
 import { Shell } from '@/components/Shell';
 import { PageLoader } from '@/components/gym';
-import { Button, Card } from '@/components/ui/primitives';
+import { Button, Card, Field, Input } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import Dashboard from './Dashboard';
 import Members from './Members';
@@ -15,9 +16,9 @@ import Payments from './Payments';
 import Classes from './Classes';
 import SettingsPage from './Settings';
 
-export default function AdminApp({ mode, role, name }: { mode: 'demo' | 'supabase'; role: 'owner' | 'front_desk'; name: string | null }) {
+export default function AdminApp({ role, name }: { role: 'owner' | 'front_desk'; name: string | null }) {
   return (
-    <GymProvider mode={mode} role={role} name={name}>
+    <GymProvider role={role} name={name}>
       <Shell>
         <Body />
       </Shell>
@@ -56,70 +57,54 @@ function Body() {
   );
 }
 
-/** Shown to a brand-new Supabase account with no plans and no members yet. */
+/** Shown to a new owner: a gym needs one plan before its first member. */
 function EmptyGym() {
-  const { loadSampleData, addPlan } = useGym();
-  const { email } = useSession();
+  const { addPlan, data } = useGym();
   const toast = useToast();
-  const [busy, setBusy] = useState<'sample' | 'blank' | null>(null);
+  const [name, setName] = useState('Monthly');
+  const [price, setPrice] = useState('40');
+  const [months, setMonths] = useState('1');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   return (
-    <div className="mx-auto mt-6 max-w-2xl animate-fade-up">
-      <Card className="overflow-hidden">
-        <div className="bg-charcoal px-8 py-7 text-white">
-          <Sparkles className="h-6 w-6 text-flame" />
-          <h1 className="mt-3 font-display text-2xl font-bold">Welcome to GymFlow</h1>
-          <p className="mt-1 text-[14px] text-white/65">Signed in as {email}. Your gym database is empty. How would you like to start?</p>
+    <Card className="mx-auto mt-6 max-w-xl animate-fade-up overflow-hidden">
+      <div className="bg-charcoal px-8 py-7 text-white">
+        <Sparkles className="h-6 w-6 text-flame" />
+        <h1 className="mt-3 font-display text-2xl font-bold">Welcome to GymFlow</h1>
+        <p className="mt-1 text-[14px] text-white/65">{data.settings.gym_name} is ready. Start with your first membership plan. You can change it or add more later.</p>
+      </div>
+      <form
+        noValidate
+        className="grid gap-4 p-6 sm:grid-cols-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError('');
+          setBusy(true);
+          try {
+            await addPlan({ name, price: price.trim() ? Number(price) : NaN, duration_months: Number(months), description: '', active: true });
+            toast.success('Your first plan is ready. Now add a member.');
+          } catch (err) {
+            setError((err as Error).message);
+            setBusy(false);
+          }
+        }}
+      >
+        <Field label="Plan name" htmlFor="f-name" required className="sm:col-span-2">
+          <Input id="f-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={`Price (${data.settings.currency})`} htmlFor="f-price" required>
+          <Input id="f-price" type="number" min="0" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} />
+        </Field>
+        <Field label="Length in months" htmlFor="f-months" required>
+          <Input id="f-months" type="number" min="1" max="36" step="1" value={months} onChange={(e) => setMonths(e.target.value)} />
+        </Field>
+        <div className="sm:col-span-2">
+          <FormError>{error}</FormError>
+          <Button type="submit" size="lg" className="mt-3 w-full" loading={busy}>
+            Create my first plan
+          </Button>
         </div>
-        <div className="grid gap-4 p-6 sm:grid-cols-2">
-          <div className="rounded-xl border border-line p-5">
-            <Database className="h-5 w-5 text-flame" />
-            <h2 className="mt-2 font-semibold">Load sample data</h2>
-            <p className="mt-1 text-[13px] text-ink-muted">30 fictional members, 3 plans, 5 trainers, 10 classes, plus sample payments and attendance. You can delete or edit everything later.</p>
-            <Button
-              className="mt-4 w-full"
-              loading={busy === 'sample'}
-              disabled={!!busy}
-              onClick={async () => {
-                setBusy('sample');
-                try {
-                  await loadSampleData();
-                  toast.success('Sample data loaded — all records are fictional');
-                } catch (e) {
-                  toast.error({ title: 'Could not load sample data', description: (e as Error).message });
-                } finally {
-                  setBusy(null);
-                }
-              }}
-            >
-              Load sample data
-            </Button>
-          </div>
-          <div className="rounded-xl border border-line p-5">
-            <Sparkles className="h-5 w-5 text-ink-2" />
-            <h2 className="mt-2 font-semibold">Start from scratch</h2>
-            <p className="mt-1 text-[13px] text-ink-muted">We’ll create one starter “Monthly” plan so you can add your first member right away.</p>
-            <Button
-              variant="secondary"
-              className="mt-4 w-full"
-              loading={busy === 'blank'}
-              disabled={!!busy}
-              onClick={async () => {
-                setBusy('blank');
-                try {
-                  await addPlan({ name: 'Monthly', price: 40, duration_months: 1, description: 'Standard monthly membership', active: true });
-                  toast.success('Starter plan created');
-                } catch (e) {
-                  toast.error({ title: 'Could not create plan', description: (e as Error).message });
-                } finally {
-                  setBusy(null);
-                }
-              }}
-            >
-              Start empty
-            </Button>
-          </div>
-        </div>
-      </Card>
-    </div>
+      </form>
+    </Card>
   );
 }

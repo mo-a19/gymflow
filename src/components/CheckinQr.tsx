@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { CheckCircle2, QrCode, RefreshCw } from 'lucide-react';
-import type { PortalSource } from '@/lib/portal';
+import type { Portal } from '@/lib/portal';
 import { Button, Spinner } from './ui/primitives';
 
 const MAX_CODES = 6; // stop after about five minutes, so a forgotten phone does not ask forever
 
 /** The member's side of check-in. A new code appears before the old one stops working. */
-export function CheckinQr({ source, inGymSince, blocked, onCheckedIn }: { source: PortalSource; inGymSince: string | null; blocked: string | null; onCheckedIn: () => void }) {
+export function CheckinQr({ source, inGymSince, blocked, onCheckedIn }: { source: Portal; inGymSince: string | null; blocked: string | null; onCheckedIn: () => void }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const [left, setLeft] = useState(0);

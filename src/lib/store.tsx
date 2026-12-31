@@ -1,21 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { Activity, Attendance, Booking, GymClass, GymData, GymSettings, Member, Payment, Plan, Role, Staff, Trainer } from './types';
-import { DEMO_KEY, DemoSource, SupabaseSource, friendlyDbError, supabase, supabaseConfigured, openedFromEmail, type DataSource, type InviteInput } from './datasource';
+import { SupabaseSource, friendlyDbError, supabase, supabaseConfigured, type InviteInput } from './datasource';
 import { accessProblem, activeVisit, today } from './logic';
-import { generateDemoData, newId } from './seed';
+import { emptySettings, newId } from './defaults';
 import { isEmail, round2 } from './utils';
 
 /* ================================================================== session */
-type Mode = 'demo' | 'supabase';
 interface SessionState {
   ready: boolean;
-  mode: Mode | null;
+  signedIn: boolean;
   email: string | null;
-  /** In the demo you can look at the gym as each kind of login. */
-  demoRole: Role;
-  setDemoRole: (r: Role) => void;
-  startDemo: (as?: Role) => void;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, returnTo?: string) => Promise<'signed-in' | 'confirm-email'>;
   forgotPassword: (email: string) => Promise<void>;
@@ -23,20 +18,7 @@ interface SessionState {
   signOut: () => Promise<void>;
 }
 const SessionCtx = createContext<SessionState | null>(null);
-const MODE_KEY = 'gymflow:mode';
-const ROLE_KEY = 'gymflow:demo:role';
-const ROLES: Role[] = ['owner', 'front_desk', 'trainer', 'member'];
-
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [demo, setDemo] = useState(() => {
-    // A link from an email is for a real account, so it must not end up in the demo.
-    if (supabaseConfigured && openedFromEmail) localStorage.removeItem(MODE_KEY);
-    return localStorage.getItem(MODE_KEY) === 'demo';
-  });
-  const [demoRole, setRole] = useState<Role>(() => {
-    const r = localStorage.getItem(ROLE_KEY) as Role;
-    return ROLES.includes(r) ? r : 'owner';
-  });
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!supabaseConfigured);
 
@@ -52,34 +34,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const setDemoRole = (r: Role) => {
-    localStorage.setItem(ROLE_KEY, r);
-    setRole(r);
-  };
   const value: SessionState = {
     ready,
-    demoRole,
-    setDemoRole,
-    mode: demo ? 'demo' : session ? 'supabase' : null,
-    email: demo ? 'demo@gymflow.app' : (session?.user.email ?? null),
-    startDemo: (as = 'owner') => {
-      localStorage.setItem(MODE_KEY, 'demo');
-      setDemoRole(as);
-      setDemo(true);
-    },
+    signedIn: !!session,
+    email: session?.user.email ?? null,
     async signIn(email, password) {
-      if (!supabase) throw new Error('Supabase is not configured for this deployment. Use the demo instead.');
+      if (!supabase) throw new Error('Supabase is not configured for this deployment.');
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Incorrect email or password.' : error.message);
-      localStorage.removeItem(MODE_KEY);
-      setDemo(false);
     },
     async signUp(email, password, returnTo = '/app') {
-      if (!supabase) throw new Error('Supabase is not configured for this deployment. Use the demo instead.');
+      if (!supabase) throw new Error('Supabase is not configured for this deployment.');
       const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin + returnTo } });
       if (error) throw new Error(error.message === 'User already registered' ? 'This email already has a login. Sign in instead.' : emailProblem(error) ?? error.message);
-      localStorage.removeItem(MODE_KEY);
-      setDemo(false);
       return data.session ? 'signed-in' : 'confirm-email';
     },
     async forgotPassword(email) {
@@ -93,8 +60,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (error) throw new Error(error.message);
     },
     async signOut() {
-      localStorage.removeItem(MODE_KEY);
-      setDemo(false);
       if (supabase && session) await supabase.auth.signOut();
     },
   };
@@ -103,7 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 /** Clear words for the cases where Supabase cannot send its email yet. */
 function emailProblem(e: { code?: string; message: string }): string | null {
   if (e.code === 'over_email_send_rate_limit') return 'Too many emails were sent just now. Please try again in an hour.';
-  if (e.code === 'email_address_not_authorized' || /not authorized|error sending/i.test(e.message)) return 'We cannot send emails to new addresses yet. You can try the demo instead.';
+  if (e.code === 'email_address_not_authorized' || /not authorized|error sending/i.test(e.message)) return 'We cannot send emails to new addresses yet. Please try again later.';
   return null;
 }
 export function useSession() {
@@ -140,7 +105,6 @@ export type PlanInput = Omit<Plan, 'id' | 'created_at'>;
 export type TrainerInput = Omit<Trainer, 'id' | 'created_at'>;
 
 interface GymState {
-  mode: Mode;
   /** Owners can do everything. The front desk cannot change plans, classes, settings or staff, or delete payments. */
   role: 'owner' | 'front_desk';
   userName: string;
@@ -149,8 +113,6 @@ interface GymState {
   data: GymData;
   reload: () => Promise<void>;
   isEmpty: boolean;
-  loadSampleData: () => Promise<void>;
-  resetDemo: () => Promise<void>;
   // members
   addMember: (m: MemberInput) => Promise<Member>;
   updateMember: (id: string, m: Partial<MemberInput>) => Promise<Member>;
@@ -188,14 +150,14 @@ interface GymState {
 }
 
 const GymCtx = createContext<GymState | null>(null);
-const EMPTY: GymData = { settings: generateDemoData().settings, plans: [], members: [], trainers: [], classes: [], bookings: [], attendance: [], payments: [], activity: [], staff: [], invites: [], subscriptions: [] };
+const EMPTY: GymData = { settings: emptySettings(), plans: [], members: [], trainers: [], classes: [], bookings: [], attendance: [], payments: [], activity: [], staff: [], invites: [], subscriptions: [] };
 
 const fail = (msg: string): never => {
   throw new Error(msg);
 };
 
-export function GymProvider({ mode, role = 'owner', name, children }: { mode: Mode; role?: 'owner' | 'front_desk'; name?: string | null; children: ReactNode }) {
-  const source = useMemo<DataSource>(() => (mode === 'demo' ? new DemoSource() : new SupabaseSource(supabase!)), [mode]);
+export function GymProvider({ role = 'owner', name, children }: { role?: 'owner' | 'front_desk'; name?: string | null; children: ReactNode }) {
+  const source = useMemo(() => new SupabaseSource(supabase!), []);
   const [data, setData] = useState<GymData>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -237,18 +199,13 @@ export function GymProvider({ mode, role = 'owner', name, children }: { mode: Mo
     const onShow = () => {
       if (document.visibilityState === 'visible' && Date.now() - lastLoad.current > 20_000) refresh();
     };
-    const onStorage = (e: StorageEvent) => {
-      if (mode === 'demo' && e.key === DEMO_KEY && e.newValue) refresh();
-    };
     window.addEventListener('focus', onShow);
     document.addEventListener('visibilitychange', onShow);
-    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('focus', onShow);
       document.removeEventListener('visibilitychange', onShow);
-      window.removeEventListener('storage', onStorage);
     };
-  }, [refresh, mode]);
+  }, [refresh]);
 
   const now = () => new Date().toISOString();
   const patch = <K extends keyof GymData>(key: K, fn: (rows: GymData[K]) => GymData[K]) => {
@@ -279,7 +236,6 @@ export function GymProvider({ mode, role = 'owner', name, children }: { mode: Mo
   }
 
   const api: GymState = {
-    mode,
     role,
     userName: role === 'owner' ? data.settings.admin_name : (name ?? data.staff.find((s) => s.role === 'front_desk')?.full_name ?? 'Front desk'),
     loading,
@@ -287,19 +243,6 @@ export function GymProvider({ mode, role = 'owner', name, children }: { mode: Mo
     data,
     reload,
     isEmpty: !loading && data.members.length === 0 && data.plans.length === 0,
-
-    async loadSampleData() {
-      const demo = generateDemoData();
-      demo.members = demo.members.map(({ user_id: _login, ...m }) => m); // logins are made with invites only
-      const order = ['plans', 'trainers', 'members', 'classes', 'bookings', 'payments', 'attendance', 'activity'] as const;
-      for (const t of order) await source.insertMany(t, demo[t] as never);
-      await source.saveSettings({ ...demo.settings, gym_name: d().settings.gym_name || demo.settings.gym_name, admin_name: d().settings.admin_name || demo.settings.admin_name, logo_url: d().settings.logo_url, timezone: d().settings.timezone });
-      await reload();
-    },
-    async resetDemo() {
-      DemoSource.reset();
-      window.location.reload();
-    },
 
     /* ---------------- members */
     async addMember(m) {

@@ -3,7 +3,7 @@ import { AuthCard, FormError } from '@/components/AuthCard';
 import { LogoPicker } from '@/components/LogoPicker';
 import { Button, Field, Input } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
-import { browserTimezone } from '@/lib/seed';
+import { browserTimezone } from '@/lib/defaults';
 import { createGym, useSession } from '@/lib/store';
 
 /** First screen for a login that does not belong to any gym yet. */

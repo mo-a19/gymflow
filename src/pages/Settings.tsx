@@ -14,7 +14,7 @@ type Tab = 'general' | 'hours' | 'profile' | 'trainers' | 'team';
 const DAY_LABEL: Record<(typeof WEEKDAYS)[number], string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 
 export default function SettingsPage() {
-  const { data, saveSettings, mode } = useGym();
+  const { data, saveSettings } = useGym();
   const { email } = useSession();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('general');
@@ -154,13 +154,13 @@ export default function SettingsPage() {
               <Avatar name={form.admin_name || 'Admin'} size={56} />
               <div>
                 <div className="font-semibold">{form.admin_name || 'Admin'}</div>
-                <div className="text-[12.5px] text-ink-muted">Gym owner · {mode === 'demo' ? 'Demo account' : 'Supabase account'}</div>
+                <div className="text-[12.5px] text-ink-muted">Gym owner</div>
               </div>
             </div>
             <Field label="Your name" htmlFor="s-admin" required error={errors.admin_name}>
               <Input id="s-admin" value={form.admin_name} invalid={!!errors.admin_name} onChange={(e) => set('admin_name', e.target.value)} />
             </Field>
-            <Field label="Login email" htmlFor="s-login" hint={mode === 'demo' ? 'Demo mode has no real login.' : 'Managed by Supabase Auth.'}>
+            <Field label="Login email" htmlFor="s-login" hint="This is the email you log in with.">
               <Input id="s-login" value={email ?? ''} disabled readOnly />
             </Field>
           </div>

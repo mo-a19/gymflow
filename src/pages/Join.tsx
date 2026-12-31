@@ -26,24 +26,15 @@ export default function Join() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
-  const demo = token.startsWith('demo-');
 
   useEffect(() => {
-    if (demo || !supabaseConfigured) return setInfo(null);
+    if (!supabaseConfigured) return setInfo(null);
     dbCall<Info | null>('invite_info', { p_token: token }).then(setInfo, (e: Error) => {
       setError(e.message);
       setInfo(null);
     });
-  }, [token, demo]);
+  }, [token]);
 
-  if (demo)
-    return (
-      <AuthCard title="This is a demo invite" text="In a real gym, this link lets the person pick a password and opens their own page. In the demo you can go straight to it.">
-        <Button size="lg" className="mt-5 w-full" onClick={() => { session.startDemo('member'); navigate('/app'); }}>
-          Open the member view
-        </Button>
-      </AuthCard>
-    );
   if (info === undefined || !session.ready)
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas">
@@ -60,7 +51,7 @@ export default function Join() {
       </AuthCard>
     );
 
-  const signedIn = session.mode === 'supabase';
+  const { signedIn } = session;
   const other = signedIn && session.email?.toLowerCase() !== info.email;
   const accept = async () => {
     await dbCall('accept_invite', { p_token: token });

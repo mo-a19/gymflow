@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LogOut, type LucideIcon } from 'lucide-react';
-import { DemoViewSwitch } from '@/components/DemoViewSwitch';
 import { GymLogo } from '@/components/Shell';
 import { Avatar, Button, Card } from '@/components/ui/primitives';
 import { Dropdown } from '@/components/ui/overlay';
@@ -16,7 +15,7 @@ export interface PortalTab {
 }
 
 /** Page frame for members and trainers: tabs at the bottom on a phone, at the top on a laptop. */
-export function PortalShell({ gym, name, tabs, demo, children }: { gym?: GymCard; name: string; tabs: PortalTab[]; demo: boolean; children: ReactNode }) {
+export function PortalShell({ gym, name, tabs, children }: { gym?: GymCard; name: string; tabs: PortalTab[]; children: ReactNode }) {
   const session = useSession();
   const navigate = useNavigate();
   return (
@@ -32,11 +31,6 @@ export function PortalShell({ gym, name, tabs, demo, children }: { gym?: GymCard
               </NavLink>
             ))}
           </nav>
-          {demo && (
-            <div className="rounded-lg bg-white">
-              <DemoViewSwitch />
-            </div>
-          )}
           <Dropdown
             width="w-56"
             header={
@@ -47,7 +41,7 @@ export function PortalShell({ gym, name, tabs, demo, children }: { gym?: GymCard
             }
             items={[
               {
-                label: demo ? 'Exit demo' : 'Sign out',
+                label: 'Sign out',
                 icon: <LogOut />,
                 onClick: async () => {
                   await session.signOut();

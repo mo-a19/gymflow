@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUp, BarChart3, CalendarCheck, Check, CreditCard, Menu, ScanLine, ShieldCheck, Sparkles, Users, X, Zap } from 'lucide-react';
 import { supabaseConfigured } from '@/lib/datasource';
 import { useSession } from '@/lib/store';
@@ -27,10 +27,11 @@ const PRICING = [
   { name: 'Club', price: 99, blurb: 'For busy multi-room facilities.', features: ['Unlimited members', 'Everything in Studio', 'Priority support', 'Data export'] },
 ];
 
+const SIGN_UP = '/login?form=signup';
+
 export default function Landing() {
-  const { startDemo, mode } = useSession();
-  const navigate = useNavigate();
-  const loggedIn = supabaseConfigured ? mode === 'supabase' : !!mode;
+  const { signedIn: loggedIn } = useSession();
+  const start = loggedIn ? '/app' : SIGN_UP;
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -39,11 +40,6 @@ export default function Landing() {
     window.addEventListener('scroll', on, { passive: true });
     return () => window.removeEventListener('scroll', on);
   }, []);
-  const demo = () => {
-    startDemo();
-    navigate('/app');
-  };
-
   const nav = (
     <>
       <a href="#features" onClick={() => setMenu(false)} className="hover:text-white">
@@ -68,12 +64,14 @@ export default function Landing() {
           </Link>
           <nav className="hidden items-center gap-7 text-[14px] text-white/70 md:flex">{nav}</nav>
           <div className="ml-auto hidden items-center gap-2 md:flex">
-            <Link to={loggedIn ? '/app' : '/login'} className="rounded-lg px-3.5 py-2 text-[14px] font-medium text-white/80 hover:text-white">
-              {loggedIn ? 'Open dashboard' : 'Login'}
+            {!loggedIn && (
+              <Link to="/login" className="rounded-lg px-3.5 py-2 text-[14px] font-medium text-white/80 hover:text-white">
+                Log in
+              </Link>
+            )}
+            <Link to={start} className="rounded-lg bg-flame px-4 py-2 text-[14px] font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,90,31,.8)] transition hover:bg-flame-2">
+              {loggedIn ? 'Open dashboard' : 'Create your gym'}
             </Link>
-            <button onClick={demo} className="rounded-lg bg-flame px-4 py-2 text-[14px] font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,90,31,.8)] transition hover:bg-flame-2">
-              Try demo
-            </button>
           </div>
           <button className="ml-auto rounded-lg p-2 md:hidden" onClick={() => setMenu(!menu)} aria-label="Toggle menu">
             {menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -83,12 +81,14 @@ export default function Landing() {
           <div className="animate-fade-in border-t border-white/10 bg-charcoal px-5 pb-5 pt-3 text-white md:hidden">
             <nav className="flex flex-col gap-3 text-[15px] text-white/75">{nav}</nav>
             <div className="mt-4 flex gap-2">
-              <Link to="/login" className="flex-1 rounded-lg border border-white/20 py-2.5 text-center text-[14px] font-medium">
-                Login
+              {!loggedIn && (
+                <Link to="/login" className="flex-1 rounded-lg border border-white/20 py-2.5 text-center text-[14px] font-medium">
+                  Log in
+                </Link>
+              )}
+              <Link to={start} className="flex-1 rounded-lg bg-flame py-2.5 text-center text-[14px] font-semibold">
+                {loggedIn ? 'Open dashboard' : 'Create your gym'}
               </Link>
-              <button onClick={demo} className="flex-1 rounded-lg bg-flame py-2.5 text-[14px] font-semibold">
-                Try demo
-              </button>
             </div>
           </div>
         )}
@@ -121,14 +121,16 @@ export default function Landing() {
             GymFlow keeps members, check-ins, classes and payments in one fast dashboard — so you spend your time coaching, not chasing spreadsheets.
           </p>
           <div className="mt-8 flex animate-fade-up flex-col justify-center gap-3 [animation-delay:240ms] sm:flex-row">
-            <button onClick={demo} className="group inline-flex items-center justify-center gap-2 rounded-xl bg-flame px-6 py-3.5 text-[15px] font-semibold shadow-[0_12px_32px_-10px_rgba(255,90,31,.9)] transition hover:bg-flame-2">
-              Try the live demo <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-            </button>
-            <Link to="/login" className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 text-[15px] font-semibold transition hover:bg-white/10">
-              Log in
+            <Link to={start} className="group inline-flex items-center justify-center gap-2 rounded-xl bg-flame px-6 py-3.5 text-[15px] font-semibold shadow-[0_12px_32px_-10px_rgba(255,90,31,.9)] transition hover:bg-flame-2">
+              {loggedIn ? 'Open dashboard' : 'Create your gym'} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
             </Link>
+            {!loggedIn && (
+              <Link to="/login" className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 text-[15px] font-semibold transition hover:bg-white/10">
+                Log in
+              </Link>
+            )}
           </div>
-          <p className="mt-4 animate-fade-up text-[12.5px] text-white/40 [animation-delay:300ms]">No sign-up needed · demo uses fictional data</p>
+          <p className="mt-4 animate-fade-up text-[12.5px] text-white/40 [animation-delay:300ms]">For owners, front desk, trainers and members</p>
 
           <div className="relative mx-auto mt-14 max-w-5xl animate-fade-up [animation-delay:380ms]">
             <div className="absolute -inset-x-10 -bottom-10 top-10 rounded-[40px] bg-flame/20 blur-3xl" />
@@ -139,7 +141,7 @@ export default function Landing() {
                 <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
                 <span className="ml-3 rounded-md bg-white/5 px-3 py-0.5 text-[11px] text-white/40">gymflow.app/dashboard</span>
               </div>
-              <img src="/preview-dashboard.png" alt="GymFlow dashboard showing member, revenue and attendance stats" className="block w-full" width={1440} height={900} />
+              <img src="/dashboard.png" alt="GymFlow dashboard showing member, revenue and attendance stats" className="block w-full" width={1440} height={900} />
             </div>
             <div className="absolute -left-6 top-1/3 hidden animate-float rounded-xl border border-line bg-white p-3 text-left text-ink shadow-pop md:block">
               <div className="flex items-center gap-2.5">
@@ -205,7 +207,7 @@ export default function Landing() {
       {/* ------------------------------------------------ pricing */}
       <section id="pricing" className="scroll-mt-16 py-24">
         <div className="mx-auto max-w-6xl px-5">
-          <SectionTitle eyebrow="Pricing" title="Simple plans that grow with you" text="Illustrative pricing for this MVP — there is no checkout or billing in this demo." />
+          <SectionTitle eyebrow="Pricing" title="Simple plans that grow with you" text="These are the planned prices. Nothing is charged when you create a gym today." />
           <div className="mt-14 grid items-start gap-5 md:grid-cols-3">
             {PRICING.map((p) => (
               <div key={p.name} className={cn('relative rounded-2xl border p-7', p.featured ? 'border-charcoal bg-charcoal text-white shadow-[0_30px_60px_-25px_rgba(0,0,0,.6)] md:-translate-y-3' : 'border-line bg-white')}>
@@ -223,9 +225,9 @@ export default function Landing() {
                     </li>
                   ))}
                 </ul>
-                <button onClick={demo} className={cn('mt-7 w-full rounded-xl py-3 text-[14px] font-semibold transition', p.featured ? 'bg-flame text-white hover:bg-flame-2' : 'border border-line-strong hover:bg-canvas')}>
-                  Try it in the demo
-                </button>
+                <Link to={start} className={cn('mt-7 block w-full rounded-xl py-3 text-center text-[14px] font-semibold transition', p.featured ? 'bg-flame text-white hover:bg-flame-2' : 'border border-line-strong hover:bg-canvas')}>
+                  {loggedIn ? 'Open dashboard' : 'Create your gym'}
+                </Link>
               </div>
             ))}
           </div>
@@ -237,51 +239,39 @@ export default function Landing() {
         <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-charcoal px-8 py-14 text-center text-white sm:px-14">
           <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-flame/30 blur-3xl" />
           <Zap className="relative mx-auto h-9 w-9 text-flame" />
-          <h2 className="relative mt-4 font-display text-3xl font-bold sm:text-4xl">See it with a real gym’s worth of data</h2>
-          <p className="relative mx-auto mt-3 max-w-xl text-white/60">The demo loads a fictional gym with 30 members, 3 plans, 5 trainers, 10 classes and months of payments and visits.</p>
-          <button onClick={demo} className="relative mt-8 inline-flex items-center gap-2 rounded-xl bg-flame px-7 py-3.5 font-semibold transition hover:bg-flame-2">
-            Launch demo <ArrowRight className="h-4 w-4" />
-          </button>
+          <h2 className="relative mt-4 font-display text-3xl font-bold sm:text-4xl">Set up your gym in a few minutes</h2>
+          <p className="relative mx-auto mt-3 max-w-xl text-white/60">Add your logo and plans, invite your team and members, and start checking people in.</p>
+          <Link to={start} className="relative mt-8 inline-flex items-center gap-2 rounded-xl bg-flame px-7 py-3.5 font-semibold transition hover:bg-flame-2">
+            {loggedIn ? 'Open dashboard' : 'Create your gym'} <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </section>
 
       {/* ------------------------------------------------ footer */}
-      <Footer onDemo={demo} loggedIn={loggedIn} />
+      <Footer start={start} loggedIn={loggedIn} />
     </div>
   );
 }
 
-const DEMO_VIEWS = [
-  { to: '/demo?as=owner', label: 'Owner' },
-  { to: '/demo?as=front_desk', label: 'Front desk' },
-  { to: '/demo?as=trainer', label: 'Trainer' },
-  { to: '/demo?as=member', label: 'Member' },
-];
-
-function Footer({ onDemo, loggedIn }: { onDemo: () => void; loggedIn: boolean }) {
+function Footer({ start, loggedIn }: { start: string; loggedIn: boolean }) {
   const link = 'inline-block py-1.5 text-[14px] text-white/60 transition hover:text-white';
   return (
     <footer className="relative overflow-hidden bg-charcoal text-white">
       <div className="pointer-events-none absolute -left-32 -top-40 h-80 w-80 rounded-full bg-flame/15 blur-3xl" />
-      <div className="relative mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-5 pb-12 pt-16 sm:grid-cols-3 lg:grid-cols-[1.7fr_1fr_1fr_1fr]">
-        <div className="col-span-2 sm:col-span-3 lg:col-span-1 lg:pr-10">
+      <div className="relative mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-5 pb-12 pt-16 lg:grid-cols-[2fr_1fr_1fr]">
+        <div className="col-span-2 lg:col-span-1 lg:pr-10">
           <Link to="/" className="inline-flex items-center gap-2.5">
             <BrandLogo height={34} />
           </Link>
           <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-white/60">Members, check-ins, classes and payments in one place, for small gyms and studios.</p>
-          <button onClick={onDemo} className="group mt-6 inline-flex items-center gap-2 rounded-lg bg-flame px-4 py-2.5 text-[14px] font-semibold transition hover:bg-flame-2">
-            Try the live demo <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-          </button>
+          <Link to={start} className="group mt-6 inline-flex items-center gap-2 rounded-lg bg-flame px-4 py-2.5 text-[14px] font-semibold transition hover:bg-flame-2">
+            {loggedIn ? 'Open dashboard' : 'Create your gym'} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+          </Link>
         </div>
         <FooterColumn title="Product">
           <li><a href="#features" className={link}>Features</a></li>
           <li><a href="#how" className={link}>How it works</a></li>
           <li><a href="#pricing" className={link}>Pricing</a></li>
-        </FooterColumn>
-        <FooterColumn title="Demo views">
-          {DEMO_VIEWS.map((v) => (
-            <li key={v.to}><Link to={v.to} className={link}>{v.label}</Link></li>
-          ))}
         </FooterColumn>
         <FooterColumn title="Account">
           {loggedIn ? (
@@ -291,7 +281,7 @@ function Footer({ onDemo, loggedIn }: { onDemo: () => void; loggedIn: boolean })
               <li><Link to="/login" className={link}>Log in</Link></li>
               {supabaseConfigured && (
                 <>
-                  <li><Link to="/login?form=signup" className={link}>Create an account</Link></li>
+                  <li><Link to={SIGN_UP} className={link}>Create an account</Link></li>
                   <li><Link to="/login?form=forgot" className={link}>Forgot password</Link></li>
                 </>
               )}
@@ -301,7 +291,7 @@ function Footer({ onDemo, loggedIn }: { onDemo: () => void; loggedIn: boolean })
       </div>
       <div className="relative border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-5 py-6 text-[13px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
-          <span>© {new Date().getFullYear()} GymFlow. Demo product with fictional data.</span>
+          <span>© {new Date().getFullYear()} GymFlow</span>
           <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="inline-flex items-center gap-1.5 self-start transition hover:text-white sm:self-auto">
             Back to top <ArrowUp className="h-3.5 w-3.5" />
           </button>

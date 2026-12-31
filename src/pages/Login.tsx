@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, FlaskConical, Info, Lock, Mail } from 'lucide-react';
+import { ArrowLeft, Info, Lock, Mail } from 'lucide-react';
 import { useSession } from '@/lib/store';
 import { supabaseConfigured } from '@/lib/datasource';
 import { isEmail } from '@/lib/utils';
 import { Button, Field, Input } from '@/components/ui/primitives';
-import { useToast } from '@/components/ui/toast';
 import { BrandLogo } from '@/components/Brand';
 
 export default function Login() {
   const session = useSession();
   const navigate = useNavigate();
-  const toast = useToast();
   const [params] = useSearchParams();
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>(() => {
     const form = params.get('form'); // links such as /login?form=signup
@@ -24,9 +22,8 @@ export default function Login() {
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
-    // Someone who is trying the demo can still log in or make an account.
-    if (session.ready && (session.mode === 'supabase' || (session.mode && !supabaseConfigured))) navigate('/app', { replace: true });
-  }, [session.ready, session.mode, navigate]);
+    if (session.ready && session.signedIn) navigate('/app', { replace: true });
+  }, [session.ready, session.signedIn, navigate]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,7 +79,7 @@ export default function Login() {
               <div className="mb-1 flex items-center gap-1.5 font-semibold text-ink">
                 <Info className="h-4 w-4 text-flame" /> Accounts aren’t enabled on this deployment
               </div>
-              This copy of GymFlow is not connected to a Supabase project, so real sign-in is unavailable. Explore the full product with the demo — it runs entirely in your browser with fictional data. See the README to connect your own Supabase project.
+              This copy of GymFlow is not connected to a Supabase project, so nobody can sign in yet. See the README to connect your own Supabase project.
             </div>
           ) : sent ? (
             <div className="mt-6 rounded-xl border border-success/30 bg-success-soft p-4 text-[13px] text-success-ink">
@@ -129,23 +126,6 @@ export default function Login() {
               </p>
             </form>
           )}
-
-          <div className="my-6 flex items-center gap-3 text-[12px] text-ink-subtle">
-            <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
-          </div>
-          <Button
-            variant="dark"
-            size="lg"
-            className="w-full"
-            onClick={() => {
-              session.startDemo();
-              toast.info('Demo mode — fictional data stored only in this browser');
-              navigate('/app');
-            }}
-          >
-            <FlaskConical className="h-4 w-4" /> Try the demo instead
-          </Button>
-          <p className="mt-2 text-center text-[12px] text-ink-subtle">No sign-up. 30 fictional members, plans, classes and payments.</p>
         </div>
       </div>
     </div>
